@@ -1,13 +1,13 @@
 // 엔진 일꾼: 지도 조각을 받아 Rust(WASM)로 월드를 짓는다. 화면은 건드리지 않는다.
-if (typeof importScripts === 'function') importScripts('packs.js?v=4');
-else if (typeof require === 'function') globalThis.pack = require('./packs.js').pack;
+if (typeof importScripts === 'function') importScripts('packs.js?v=5', 'gov.js?v=5');
+else if (typeof require === 'function') { globalThis.pack = require('./packs.js').pack; globalThis.Gov = require('./gov.js'); }
 const Engine = (() => {
   let ex, isLive, step, box, base = '', canLive = false;
   const enc = new TextEncoder(), dec = new TextDecoder();
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm?v=4' : 'dongne.wasm?v=4');
+    const r = await get(live ? 'dongne-live.wasm?v=5' : 'dongne.wasm?v=5');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));
@@ -70,14 +70,22 @@ const Engine = (() => {
         });
       }
     }
+    if (typeof Gov !== 'undefined') for (const t of await Gov.near(json(call('gov_cells', o)), get)) call('gov_tile', t);
     say('건물 세우고 간판 다는 중', .5);
     const info = json(call('build', o));
-    const buf = [0, 1, 2, 3].map(k => call('buffer', undefined, k).buffer);
-    return { info, verts: buf[0], index: buf[1], boxes: buf[2], floor: buf[3] };
+    const buf = [0, 1, 2, 3, 4, 5].map(k => call('buffer', undefined, k).buffer);
+    return { info, verts: buf[0], index: buf[1], boxes: buf[2], floor: buf[3], who: buf[4], items: buf[5] };
   }
   return {
     init(c) { base = c.base; step = c.step; box = c.bbox; canLive = c.live; },
     make,
+    gov: async (m, say) => {
+      await boot(false);
+      if (m.a === 'take') return Gov.take(m.files, call, say);
+      if (m.a === 'pack') return Gov.pack(call, say);
+      if (m.a === 'drop') await Gov.drop();
+      return Gov.note();
+    },
     zip: (name, kind) => call('pack', name, kind || 0),
   };
 })();
@@ -88,8 +96,9 @@ if (typeof importScripts === 'function') {
       if (m.t === 'init') Engine.init(m);
       if (m.t === 'make') {
         const r = await Engine.make(m.order, (s, p) => postMessage({ t: 'say', s, p }));
-        postMessage({ t: 'made', ...r }, [r.verts, r.index, r.boxes, r.floor]);
+        postMessage({ t: 'made', ...r }, [r.verts, r.index, r.boxes, r.floor, r.who, r.items]);
       }
+      if (m.t === 'gov') postMessage({ t: 'gov', r: await Engine.gov(m, (s, p) => postMessage({ t: 'say', s, p })) });
       if (m.t === 'zip') {
         const z = Engine.zip(m.name, m.kind);
         postMessage({ t: 'zip', z }, [z.buffer]);

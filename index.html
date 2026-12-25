@@ -59,12 +59,23 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
 #est[open]{background:#14181f}
 #est div{padding:0 14px 12px;max-height:42vh;overflow:auto}#est p{margin:0 0 8px}#est ul{margin:0;padding:0 0 0 18px}
 .est #tip{top:calc(var(--top) + 122px)}
+#est button{width:100%;margin-top:10px;background:var(--lane);color:#14181f;min-height:44px}
+#card{position:absolute;left:calc(var(--left) + 12px);right:calc(var(--right) + 12px);bottom:calc(var(--bot) + 74px);max-height:46vh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px;box-shadow:0 4px 24px #0006;padding:14px 16px 16px;display:grid;gap:10px;z-index:2;-webkit-user-select:text;user-select:text}
+#card h2{font-size:23px;overflow-wrap:anywhere}#card .row{align-items:flex-start}#card .row button{flex:none}
+#card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:15px}#card dt{color:var(--dim);white-space:nowrap}#card dd{margin:0;overflow-wrap:anywhere}
+#card ul{list-style:none;margin:0;padding:0;font-size:15px}#card li{padding:8px 0;border-top:1px solid var(--line)}#card li span{color:var(--dim);font-size:14px;display:block;overflow-wrap:anywhere}
+#card p{margin:0;font-weight:500}#card a,#gov a{color:light-dark(#1746a2,#9db8ff)}#kindof{color:var(--dim);font-size:14px;font-weight:500}
+.plain{background:none;padding:0;min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:4px;color:light-dark(#1746a2,#9db8ff)}
+#gov ol{margin:0;padding-left:22px;color:var(--dim);font-size:15px}#gov li+li{margin-top:4px}#gov ul{list-style:none;margin:0;padding:0;font-weight:500}
+#gbar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}#gbar i{display:block;height:100%;width:0;background:var(--sign)}
+#gov .sign{display:grid;place-items:center;cursor:pointer;position:relative}#gov .sign input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}#gov .sign:focus-within{outline:3px solid var(--lane);outline-offset:2px}
+#gov{max-height:calc(100% - var(--top) - 20px);overflow:auto}
 #cover{position:absolute;inset:0;background:#0008}
 #take input[type=text]{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:10px;padding:0 14px;background:var(--bg);-webkit-user-select:text;user-select:text}
 #take label.t{display:grid;gap:6px;font-weight:500}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #note{color:light-dark(#a3260f,#ff9d85)!important}
-@media(min-width:760px){.sheet{left:12px;right:auto;bottom:12px;width:430px;border-radius:20px;padding:18px}#take{left:50%;transform:translateX(-50%);bottom:auto;top:16vh}#from{right:8px}}
+@media(min-width:760px){.sheet{left:12px;right:auto;bottom:12px;width:430px;border-radius:20px;padding:18px}#take,#gov{left:50%;transform:translateX(-50%);bottom:auto;top:12vh}#card{left:auto;right:12px;top:calc(var(--top) + 70px);bottom:auto;width:350px;max-height:calc(100% - 170px)}#from{right:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -82,14 +93,16 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
     <fieldset id="sizes" aria-label="크기"></fieldset>
     <label class="tick"><input type="checkbox" id="hanok"> 낮은 집은 한옥으로 짓기</label>
     <button class="sign" id="make">이 동네 만들기</button>
+    <button class="plain" id="togov">진짜 건물 자료 넣기</button>
   </section>
 </main>
 <section id="see" hidden>
   <canvas id="gl" class="full" aria-label="만들어진 동네 3D 화면"></canvas>
   <div class="hud" id="up"><button id="back" aria-label="지도로 돌아가기">지도</button><div id="where"><b></b><span></span></div></div>
-  <details id="est" hidden><summary></summary><div><p>지도에 터만 있고 건물 모양이 없는 곳이에요. 이름과 터는 진짜고, 건물 자리와 높이는 추정이라 실제와 달라요.</p><ul></ul></div></details>
+  <details id="est" hidden><summary></summary><div><p>지도에 터만 있고 건물 모양이 없는 곳이에요. 이름과 터는 진짜고, 건물 자리와 높이는 추정이라 실제와 달라요.</p><ul></ul><button id="fix">진짜 건물로 바꾸는 방법</button></div></details>
   <div id="tip" hidden></div>
   <div id="stick" hidden aria-hidden="true"><i></i></div>
+  <section id="card" hidden aria-live="polite"><div class="row"><div><span id="kindof"></span><h2 id="ct"></h2></div><button id="cx">닫기</button></div><dl></dl><p id="cs"></p><ul></ul><button id="cw">여기서 걷기</button></section>
   <div class="hud" id="down"><button id="night">밤</button><button id="walk">걷기</button><button id="get" class="go">월드 받기</button></div>
 </section>
 <section id="wait" hidden aria-live="polite"><h2 id="wt">동네를 짓고 있어요</h2><div id="lane"><i></i></div><p id="ws"></p></section>
@@ -102,6 +115,20 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
   <button class="sign" id="save">마크 월드 받기</button>
   <p id="note" role="status"></p>
 </section>
-<script src="packs.js?v=4"></script><script src="atlas.js?v=4"></script><script src="map.js?v=4"></script><script src="viewer.js?v=4"></script><script src="app.js?v=4"></script>
+<section class="sheet" id="gov" hidden role="dialog" aria-label="진짜 건물 자료 넣기">
+  <div class="row"><h2>진짜 건물 자료 넣기</h2><button id="gx">닫기</button></div>
+  <p>국토교통부 건물 자료를 넣으면 그 지역 건물이 실제 모양과 층수로 나와요. 파일은 이 기기 안에서만 읽고, 어디에도 올리지 않아요.</p>
+  <ul id="gl2"></ul>
+  <ol id="gh">
+    <li><a href="https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&amp;dsId=18" target="_blank" rel="noopener">브이월드 GIS건물통합정보</a>를 열고 로그인해요.</li>
+    <li>시·도를 고르고 "전체데이터"의 SHP를 받아요. 경기도는 400MB쯤 돼요.</li>
+    <li>받은 zip을 풀지 말고 아래에서 그대로 골라요.</li>
+  </ol>
+  <label class="sign" id="gpick"><span>파일 고르기</span><input type="file" id="gf" multiple accept=".zip,.shp,.dbf,.prj,.dongne"></label>
+  <div id="gbar" hidden><i></i></div>
+  <p id="gs" role="status"></p>
+  <div class="row" id="gmore" hidden><button id="gout">작은 파일로 내보내기</button><button id="gdel">지우기</button></div>
+</section>
+<script src="packs.js?v=5"></script><script src="atlas.js?v=5"></script><script src="map.js?v=5"></script><script src="viewer.js?v=5"></script><script src="gov.js?v=5"></script><script src="app.js?v=5"></script>
 </body>
 </html>

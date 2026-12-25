@@ -98,16 +98,18 @@ let spoke = false, inline = false;
 const setup = () => ({ t: 'init', base: new URL('.', document.baseURI).href, step: map.d.step, bbox: map.d.bbox, live });
 // 일꾼을 따로 띄울 수 없는 화면에서는 같은 엔진을 이 화면에서 바로 돌린다.
 async function here(m) {
-  if (typeof Engine === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'worker.js?v=4'; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
+  for (const [have, src] of [[() => typeof Gov, 'gov.js?v=5'], [() => typeof Engine, 'worker.js?v=5']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
   Engine.init(setup());
   if (m.t === 'zip') return { z: Engine.zip(m.name, m.kind) };
-  return Engine.make(m.order, (s, p) => { $('ws').textContent = s; $('lane').firstChild.style.width = Math.round(p * 100) + '%'; });
+  if (m.t === 'gov') return { r: await Engine.gov(m, said) };
+  return Engine.make(m.order, said);
 }
+const said = (s, p) => { const g = !$('gov').hidden; $(g ? 'gs' : 'ws').textContent = s; $(g ? 'gbar' : 'lane').firstElementChild.style.width = Math.round(p * 100) + '%'; };
 function talk() {
-  worker = new Worker('worker.js?v=4');
+  worker = new Worker('worker.js?v=5');
   worker.onmessage = ({ data: m }) => {
     spoke = true;
-    if (m.t === 'say') { $('ws').textContent = m.s; $('lane').firstChild.style.width = Math.round(m.p * 100) + '%'; }
+    if (m.t === 'say') said(m.s, m.p);
     else if (m.t === 'err') { const f = waiting.no; waiting = {}; f?.(new Error(m.s)); }
     else { const f = waiting.ok; waiting = {}; f?.(m); }
   };
@@ -135,9 +137,9 @@ $('make').onclick = async () => {
 // ---------------------------------------------------------------- 둘러보기
 function show(r) {
   $('pick').hidden = true; $('see').hidden = false;
-  made = r.info;
+  made = r.info; who = new Uint16Array(r.who); items = JSON.parse(new TextDecoder().decode(r.items)); $('card').hidden = true;
   $('where').children[0].textContent = st.name || '우리 동네';
-  $('where').children[1].textContent = `건물 ${made.buildings}채, 간판 ${made.signs}개`;
+  $('where').children[1].textContent = `건물 ${made.buildings}채, 간판 ${made.signs}개` + (made.gov ? `, 국토부 자료 ${made.gov.added + made.gov.better}채` : '');
   const guess = made.invented > 0 && made.filled || [];
   $('est').hidden = !guess.length; $('see').classList.toggle('est', guess.length > 0); $('est').open = false;
   $('est').children[0].textContent = `이 중 ${made.invented}채는 지도에 없어 추정`;
@@ -160,6 +162,7 @@ function show(r) {
   viewer.load(r); mode(false); setNight(viewer.night > .5);
   dirty = 2; loop();
 }
+let who, items = [], spot;
 let tipT, heard = false; function tip(s) { $('tip').textContent = s; $('tip').hidden = false; clearTimeout(tipT); tipT = setTimeout(() => $('tip').hidden = true, 5000); }
 const keys = new Set(); let stick = [0, 0], last = 0, running = false;
 function loop(now) {
@@ -177,13 +180,26 @@ function slide(dx, dy) { const c = viewer.cam, s = c.dist * .0016, sn = Math.sin
 gestures($('gl'), {
   drag(x, y, pan) { if (!viewer) return; const c = viewer.cam; if (c.mode === 'walk') { c.yaw += x * .005; c.pitch = Math.max(-1.4, Math.min(1.4, c.pitch + y * -.005)); } else if (pan) slide(x, y); else { c.yaw += x * .006; c.pitch = Math.max(.06, Math.min(1.5, c.pitch + y * .005)); } dirty = 2; },
   pinch(f, x, y, dx, dy) { if (!viewer || viewer.cam.mode === 'walk') return; slide(dx, dy); viewer.cam.dist = Math.max(25, Math.min(made.w * 2.2, viewer.cam.dist / f)); dirty = 2; },
-  tap(x, y) { if (!viewer || viewer.cam.mode === 'walk') return; const c = $('gl'), p = viewer.pick(x / c.clientWidth * 2 - 1, 1 - y / c.clientHeight * 2); if (p) { viewer.walk(p[0], p[2]); mode(true); } },
+  tap(x, y) { if (!viewer) return; const c = $('gl'), p = viewer.pick(x / c.clientWidth * 2 - 1, 1 - y / c.clientHeight * 2); if (p) tell(p); else $('card').hidden = true; },
 });
+// 누른 자리에 무엇이 있는지 보여 준다.
+function tell(p) {
+  spot = p; const it = items[who[Math.floor(p[2]) * made.w + Math.floor(p[0])]], c = $('card'), el = (t, s) => Object.assign(document.createElement(t), { textContent: s });
+  const link = u => { const a = el('a', new URL(u).hostname.replace(/^www\./, '')); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+  const safe = u => { try { return /^https?:$/.test(new URL(u).protocol); } catch { return false; } };
+  $('kindof').textContent = it ? it.k : '땅'; $('ct').textContent = it ? it.t : '정보가 없는 땅';
+  c.querySelector('dl').replaceChildren(...(it?.f || []).flatMap(([k, v]) => { const d = el('dd', k === '누리집' ? '' : v); if (k === '누리집' && safe(v)) d.append(link(v)); return [el('dt', k), d]; }));
+  const s = it?.s || []; $('cs').textContent = s.length ? `여기 있는 가게와 기관 ${s.length}곳` : ''; $('cs').hidden = !s.length;
+  c.querySelector('ul').replaceChildren(...s.map(([n, kind, tel, web]) => { const l = el('li', n), q = el('span', [kind, tel].filter(Boolean).join(', ')); if (web && safe(web)) { if (q.textContent) q.append(', '); q.append(link(web)); } l.append(q); return l; }));
+  $('cw').hidden = viewer.cam.mode === 'walk'; c.hidden = false; c.scrollTop = 0;
+}
+$('cx').onclick = () => { $('card').hidden = true; };
+$('cw').onclick = () => { $('card').hidden = true; viewer.walk(spot[0], spot[2]); mode(true); };
 function mode(walk) {
   if (walk && viewer.cam.mode !== 'walk') viewer.walk();
   if (!walk) viewer.home();
   $('walk').textContent = walk ? '하늘에서' : '걷기'; $('stick').hidden = !walk || !matchMedia('(pointer:coarse)').matches;
-  tip(walk ? (matchMedia('(pointer:coarse)').matches ? '왼쪽 동그라미로 걷고, 화면을 밀어 둘러보세요.' : 'W A S D로 걷고, 끌어서 둘러보세요. Shift는 달리기예요.') : '밀어서 돌려 보고, 땅을 톡 치면 그 자리로 내려가요.');
+  tip(walk ? (matchMedia('(pointer:coarse)').matches ? '왼쪽 동그라미로 걷고, 화면을 밀어 둘러보세요. 건물을 톡 치면 정보가 나와요.' : 'W A S D로 걷고, 끌어서 둘러보세요. Shift는 달리기, 누르면 정보가 나와요.') : '밀어서 돌려 보고, 건물이나 길을 톡 치면 정보가 나와요.');
   dirty = 2;
 }
 $('walk').onclick = () => mode(viewer.cam.mode !== 'walk');
@@ -212,7 +228,7 @@ function how() {
 }
 if (matchMedia('(pointer:coarse)').matches) $('k-bedrock').checked = true;
 $('kinds').onchange = how;
-function close() { $('take').hidden = $('cover').hidden = true; }
+function close() { if (!$('gov').hidden && busy) return; $('take').hidden = $('gov').hidden = $('cover').hidden = true; }
 $('get').onclick = () => { $('take').hidden = $('cover').hidden = false; $('note').textContent = ''; how(); };
 $('shut').onclick = close; $('cover').onclick = close;
 $('save').onclick = async () => {
@@ -228,8 +244,37 @@ $('save').onclick = async () => {
   b.disabled = false; b.textContent = '마크 월드 받기'; busy = false;
 };
 
+// ---------------------------------------------------------------- 진짜 건물 자료
+const AREA = { 11: '서울', 26: '부산', 27: '대구', 28: '인천', 29: '광주', 30: '대전', 31: '울산', 36: '세종', 41: '경기도', 42: '강원', 43: '충북', 44: '충남', 45: '전북', 46: '전남', 47: '경북', 48: '경남', 50: '제주', 51: '강원', 52: '전북' };
+async function govShow(n) {
+  try { n ||= await Gov.note(); } catch { return; }
+  const has = n.sets.length > 0;
+  $('gl2').replaceChildren(...n.sets.map(s => Object.assign(document.createElement('li'), { textContent: `${AREA[s.tag] || s.name}${s.n ? ` ${s.n.toLocaleString()}채` : ''}${s.date ? `, ${s.date} 기준` : ''}` })));
+  $('gl2').hidden = $('gmore').hidden = !has;
+  $('togov').textContent = has ? `진짜 건물 자료: ${n.sets.map(s => AREA[s.tag] || s.name).join(', ')}` : '진짜 건물 자료 넣기';
+  $('gpick').firstElementChild.textContent = has ? '다른 파일 더 넣기' : '파일 고르기';
+}
+const openGov = () => { $('gov').hidden = $('cover').hidden = false; $('gs').textContent = ''; $('gbar').hidden = true; };
+$('togov').onclick = openGov; $('gx').onclick = close;
+$('fix').onclick = () => { $('back').onclick(); openGov(); };
+async function govDo(m, done) {
+  if (busy) return; busy = true; $('gbar').hidden = false; $('gbar').firstElementChild.style.width = '1%'; $('gs').textContent = '파일을 여는 중'; $('gf').disabled = $('gout').disabled = $('gdel').disabled = true;
+  try { await done((await ask({ t: 'gov', ...m })).r); } catch (e) { $('gs').textContent = /[가-힣]/.test(e?.message || '') ? e.message : '파일을 읽지 못했어요. 덜 받아진 파일이 아닌지 봐 주세요.'; }
+  $('gbar').hidden = true; $('gf').disabled = $('gout').disabled = $('gdel').disabled = false; busy = false;
+}
+$('gf').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) govDo({ a: 'take', files }, async n => { await govShow(n); navigator.storage?.persist?.(); $('gs').textContent = '넣었어요. 이제 이 지역을 만들면 실제 건물로 나와요.'; }); };
+$('gdel').onclick = () => govDo({ a: 'drop' }, async n => { await govShow(n); $('gs').textContent = '이 기기에서 지웠어요.'; });
+$('gout').onclick = () => govDo({ a: 'pack' }, async list => {
+  for (const { name, data } of list) {
+    if (saver) await saver.save({ filename: name, data });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); await new Promise(f => setTimeout(f, 400)); }
+  }
+  $('gs').textContent = `파일 ${list.length}개로 내보냈어요.`;
+});
+
 // ---------------------------------------------------------------- 시작
 async function start(saved) {
+  govShow();
   if (saved && saved.lat) Object.assign(st, saved);
   if (!SIZES.some(s => s[0] === st.size)) st.size = 512;
   $('s-' + st.size).checked = true; $('hanok').checked = st.hanok;
@@ -238,7 +283,7 @@ async function start(saved) {
   frame(); choose(st.lon, st.lat, st.name || '석촌호수'); paint();
   document.fonts?.ready.then(redraw);
   // 원본 지도에 바로 연결되면 전국 어디든 만들 수 있다.
-  try { const r = await fetch(LIVE), t = await r.text(), ix = await fetch('index.json', { method: 'HEAD' }); if (r.ok && ix.ok && t.includes(map.d.release)) { live = map.opt.live = true; worker?.terminate(); worker = null; $('q').placeholder = '장소나 주소 찾기'; $('map').setAttribute('aria-label', '지도. 만들고 싶은 곳을 누르세요.'); check(); redraw(); } } catch {}
+  try { const r = await fetch(LIVE), t = await r.text(), ix = await fetch('index.json', { method: 'HEAD' }); if (r.ok && ix.ok && t.includes(map.d.release)) { while (busy) await new Promise(f => setTimeout(f, 300)); live = map.opt.live = true; worker?.terminate(); worker = null; $('q').placeholder = '장소나 주소 찾기'; $('map').setAttribute('aria-label', '지도. 만들고 싶은 곳을 누르세요.'); check(); redraw(); } } catch {}
 }
 window.claude?.hot?.ready ? claude.hot.ready(start) : start(window.claude?.hot?.data);
 }
