@@ -56,6 +56,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
 #tip{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--top) + 74px);background:#14181fd9;color:#fff;border-radius:10px;padding:8px 14px;font-size:14px;width:max-content;max-width:calc(100% - 32px);text-align:center;pointer-events:none}
 #est{position:absolute;left:calc(var(--left) + 12px);top:calc(var(--top) + 66px);max-width:min(340px,calc(100% - 24px));background:#14181fd9;color:#fff;border-radius:10px;font-size:14px;line-height:1.45;z-index:1}
 #est summary{min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;color:var(--lane)}#est summary::-webkit-details-marker{display:none}#est summary::after{content:"";width:7px;height:7px;border:solid;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#est[open] summary::after{transform:translateY(2px) rotate(225deg)}
+#est[open]{background:#14181f}
 #est div{padding:0 14px 12px;max-height:42vh;overflow:auto}#est p{margin:0 0 8px}#est ul{margin:0;padding:0 0 0 18px}
 .est #tip{top:calc(var(--top) + 122px)}
 #cover{position:absolute;inset:0;background:#0008}
