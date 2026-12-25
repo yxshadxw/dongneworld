@@ -71,7 +71,7 @@ const packed = process.argv.slice(2).filter(p => /\.dongne$/i.test(p));
 if (packed.length) {
   fs.mkdirSync(out, { recursive: true }); const ix = readIndex(), wiped = new Set();
   for (const p of packed) {
-    const m = /gov-(\d+)-([\d-]+|none)-\d+\.dongne$/i.exec(p) || stop(`${p}: 이름이 gov-<시도>-<기준일>-<번호>.dongne 이어야 해요.`), t = m[1];
+    const m = /gov-(\w+)-([\d-]+|none)-\d+\.dongne$/i.exec(p) || stop(`${p}: 이름이 gov-<시도>-<기준일>-<번호>.dongne 이어야 해요.`), t = m[1];
     if (!wiped.has(t)) { wiped.add(t); wipe(ix, t); ix.sets[t] = { name: `AL_D010_${t}`, date: m[2] === 'none' ? '' : m[2], kept: 0, source: '국토교통부 GIS건물통합정보 (CC BY)' }; }
     for (const [x, y] of JSON.parse(dec.decode(call('gov_split', fs.readFileSync(p))))) { const b = call('gov_take', undefined, x, y); ix.sets[t].kept += JSON.parse(dec.decode(call('gov_look', b))).n; fs.writeFileSync(path.join(out, `${x}_${y}.${t}.bin`), b); (ix.cells[`${x}_${y}`] ||= []).push(t); }
   }
@@ -112,17 +112,31 @@ for (const s of sets) if (only || !ours.includes(s)) { if (!only) console.log(`\
 for (const f of failed) console.log(`\n열지 못한 파일: ${f}`);
 if (only) process.exit(failed.length ? 1 : 0);
 if (!ours.length) stop('GIS건물통합정보 전체데이터(AL_D010_…)가 없어요.');
-// 같은 시·도가 둘이면(zip과 압축을 푼 폴더처럼) 기준일이 새로운 하나만 쓴다.
-const pick = new Map();
-for (const s of ours) { const t = /AL_D010_(\d+)_?(\d*)/i.exec(s.name), old = pick.get(t[1]); if (!old || t[2] > old.d || t[2] === old.d && s.dbf.size > old.s.dbf.size) pick.set(t[1], { s, d: t[2] }); }
-if (pick.size < ours.length) console.log(`\n같은 시·도가 겹친 ${ours.length - pick.size}개는 하나만 써요.`);
+// 100만 채가 넘는 시·도는 zip 하나에 (2), (3)이 붙은 여러 벌로 들어 있다. 모두 써야 한다.
+// 같은 벌이 두 번 있을 때만(같은 파일을 두 번 받은 때처럼) 하나를 고르고, 기준일이 다르면 새 기준일의 벌들만 쓴다.
+const newest = new Map(), dateIn = s => /AL_D010_\d+_(\d+)/i.exec(s.name)?.[1] || '', codeOf = s => /AL_D010_(\d+)/i.exec(s.name)[1];
+for (const s of ours) if (dateIn(s) > (newest.get(codeOf(s)) || '')) newest.set(codeOf(s), dateIn(s));
+const pick = new Map(); let same = 0, older = 0;
+for (const s of ours) {
+  if (dateIn(s) !== (newest.get(codeOf(s)) || '')) { older++; continue; }
+  const t = Gov.tagOf(s.name), old = pick.get(t);
+  if (old) same++;
+  if (!old || s.dbf.size > old.s.dbf.size) pick.set(t, { s, d: dateIn(s) });
+}
+if (same) console.log(`\n똑같은 벌이 겹친 ${same}개는 하나만 써요.`);
+if (older) console.log(`\n기준일이 더 오래된 ${older}벌은 쓰지 않아요.`);
+for (const c of newest.keys()) { const n = [...pick.values()].filter(v => codeOf(v.s) === c).length; if (n > 1) console.log(`\n시·도 ${c}은(는) ${n}벌로 나뉘어 있어 모두 담아요.`); }
+// 1벌이 없이 2벌만 있거나 가운데가 빠졌으면 덜 풀린 것이다.
+for (const t of pick.keys()) { const m = /^(\d+)p(\d+)$/.exec(t); if (m && !pick.has(m[2] === '2' ? m[1] : `${m[1]}p${m[2] - 1}`)) failed.push(`시·도 ${m[1]}: ${m[2]}번째 벌은 있는데 그 앞의 벌이 없어요.`); }
+// 자료 머리글에 적힌 건물 수
+async function countOf(s) { const rd = (await s.dbf.get()).getReader(); let b = Buffer.alloc(0); while (b.length < 8) { const { done, value } = await rd.read(); if (done) break; b = Buffer.concat([b, value]); } await rd.cancel().catch(() => {}); return b.readUInt32LE(4); }
 
 fs.mkdirSync(out, { recursive: true });
 let turnNo = 0;
 for (const [code, { s, d }] of pick) {
   turnNo++;
   const had = readIndex().sets[code];
-  if (had && had.size === s.dbf.size && had.date.replace(/-/g, '') === d && !process.argv.includes('--again')) { console.log(`\n[${turnNo}/${pick.size}] ${s.name}: 이미 담겨 있어 건너뛰어요.`); continue; }
+  if (had && had.kept === had.expect && had.size === s.dbf.size && had.date.replace(/-/g, '') === d && !process.argv.includes('--again')) { console.log(`\n[${turnNo}/${pick.size}] ${s.name}: 이미 담겨 있어 건너뛰어요.`); continue; }
   fresh();
   const bad = m => { failed.push(`${s.name}: ${m}`); console.log('  담지 않음: ' + m); };
   console.log(`\n[${turnNo}/${pick.size}] ${s.name} 바꾸는 중`);
@@ -133,15 +147,25 @@ for (const [code, { s, d }] of pick) {
   const kept = [...tmp.values()].reduce((a, b) => a + JSON.parse(dec.decode(call('gov_look', b))).n, 0);
   console.log(`  건물 ${r.n.toLocaleString()}채, 층수 있음 ${pct(r.floors, r.n)}, 높이 있음 ${pct(r.highs, r.n)}, 우리나라 밖 좌표 ${r.away}, 조각 ${tmp.size}개, ${((Date.now() - t0) / 1000).toFixed(0)}초`);
   // 하나라도 이상하면 담지 않는다.
+  const want = await countOf(s);
+  if (r.n !== want) { bad(`원본에는 ${want}채라고 적혀 있는데 ${r.n}채만 읽혔어요.`); continue; }
+  if (kept !== r.keep || r.keep < want * .995) { bad(`원본 ${want}채 가운데 ${kept}채만 담겼어요.`); continue; }
   if (r.n < 1000 && !process.argv.includes('--small')) { bad('건물이 1,000채도 안 돼요. 변동자료이거나 잘린 파일일 수 있어요.'); continue; }
   if (r.away > r.n * .001 + 5) { bad('좌표가 우리나라 밖인 건물이 많아요. 좌표계가 잘못 읽혔어요.'); continue; }
   if (r.floors < r.n * .3) { bad('층수가 있는 건물이 30%도 안 돼요. 열 순서가 바뀐 파일일 수 있어요.'); continue; }
   if (r.broken > r.words * .001 + 5) { bad('한글이 깨진 이름이 많아요. 문자 부호가 다른 파일이에요.'); continue; }
   const ix = readIndex();
   wipe(ix, tag);
+  // 같은 시·도의 옛 기준일 벌이 남아 있으면 치운다.
+  for (const t of Object.keys(ix.sets)) if (t.split('p')[0] === tag.split('p')[0] && !pick.has(t)) { wipe(ix, t); delete ix.sets[t]; }
   for (const [k, b] of tmp) { fs.writeFileSync(path.join(out, k + '.bin'), b); const c = k.slice(0, k.indexOf('.')); (ix.cells[c] ||= []).push(tag); }
-  ix.sets[tag] = { name: s.name, date: r.date, kept, size: s.dbf.size, source: '국토교통부 GIS건물통합정보 (CC BY)' };
+  ix.sets[tag] = { name: s.name, date: r.date, source_count: want, expect: r.keep, kept, size: s.dbf.size, source: '국토교통부 GIS건물통합정보 (CC BY)' };
   fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(ix));
 }
+console.log('\n시·도마다 원본과 담은 수');
+{ const ix = readIndex(), by = {}; for (const [t, s] of Object.entries(ix.sets)) { const c = by[t.split('p')[0]] ||= { n: 0, src: 0, kept: 0 }; c.n++; c.src += s.source_count || 0; c.kept += s.kept; }
+  // 이번에 읽은 벌이 목록에 모두 남아 있는지 마지막으로 한 번 더 본다.
+  for (const t of pick.keys()) if (!ix.sets[t] && !failed.some(f => f.startsWith(pick.get(t).s.name))) failed.push(`${pick.get(t).s.name}: 담은 목록에 없어요.`);
+  for (const [c, v] of Object.entries(by)) console.log(`  ${c}: ${v.n}벌, 원본 ${v.src.toLocaleString()}채, 담음 ${v.kept.toLocaleString()}채`); }
 console.log('\n담은 것 검사'); check();
 if (failed.length) { console.log(`\n담지 못한 것 ${failed.length}개:`); for (const f of failed) console.log('  ' + f); process.exit(1); }

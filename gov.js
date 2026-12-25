@@ -57,6 +57,8 @@ const Gov = (() => {
     return [...out.values()].filter(s => s.shp && s.dbf);
   }
 
+  // 시·도 하나가 100만 채를 넘으면 zip 안에 (2), (3)을 붙인 여러 벌로 나뉘어 있다. 벌마다 따로 담는다.
+  const tagOf = n => { const m = /AL_D010_(\d+)_\d+(?:\s*\((\d+)\))?/i.exec(n); return m ? m[1] + (m[2] > 1 ? 'p' + m[2] : '') : n.replace(/[^\w가-힣-]/g, ''); };
   // 원본 한 벌을 읽어 조각으로 바꾼다. 조각은 하나씩 put(이름, 바이트)으로 내보낸다.
   async function turn(s, call, say, put, crc32) {
     if (!s.prj) throw new Error('좌표계 파일(.prj)이 없어요. 받은 zip을 그대로 써 주세요.');
@@ -71,7 +73,7 @@ const Gov = (() => {
     say('동네별로 나누는 중', .92);
     const raw = call('gov_raw'); let words;
     try { words = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch { words = new TextDecoder('euc-kr').decode(raw); }
-    const r = JSON.parse(new TextDecoder().decode(call('gov_finish', words))), tag = (/AL_D010_(\d+)/i.exec(s.name)?.[1] || s.name).replace(/[^\w가-힣-]/g, '');
+    const r = JSON.parse(new TextDecoder().decode(call('gov_finish', words))), tag = tagOf(s.name);
     r.broken = (words.match(/\ufffd/g) || []).length; r.words = raw.length;
     if (!r.cells.length) throw new Error('건물 위치를 읽지 못했어요. 좌표계가 다른 파일인 것 같아요.');
     let i = 0;
@@ -128,6 +130,6 @@ const Gov = (() => {
     }
     return out;
   }
-  return { take, pack, drop, near, note, sets, turn };
+  return { take, pack, drop, near, note, sets, turn, tagOf };
 })();
 if (typeof module !== 'undefined') module.exports = Gov;

@@ -98,7 +98,7 @@ let spoke = false, inline = false;
 const setup = () => ({ t: 'init', base: new URL('.', document.baseURI).href, step: map.d.step, bbox: map.d.bbox, live });
 // 일꾼을 따로 띄울 수 없는 화면에서는 같은 엔진을 이 화면에서 바로 돌린다.
 async function here(m) {
-  for (const [have, src] of [[() => typeof Gov, 'gov.js?v=7'], [() => typeof Engine, 'worker.js?v=7']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
+  for (const [have, src] of [[() => typeof Gov, 'gov.js?v=8'], [() => typeof Engine, 'worker.js?v=8']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
   Engine.init(setup());
   if (m.t === 'zip') return { z: Engine.zip(m.name, m.kind) };
   if (m.t === 'gov') return { r: await Engine.gov(m, said) };
@@ -106,7 +106,7 @@ async function here(m) {
 }
 const said = (s, p) => { const g = !$('gov').hidden; $(g ? 'gs' : 'ws').textContent = s; $(g ? 'gbar' : 'lane').firstElementChild.style.width = Math.round(p * 100) + '%'; };
 function talk() {
-  worker = new Worker('worker.js?v=7');
+  worker = new Worker('worker.js?v=8');
   worker.onmessage = ({ data: m }) => {
     spoke = true;
     if (m.t === 'say') said(m.s, m.p);
