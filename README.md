@@ -4,7 +4,7 @@
 
 사이트: https://yxshadxw.github.io/dongneworld/
 
-- 월드: 자바판 1.21.4 이상 (블록 디스플레이 사용)
+- 월드: 자바판 1.21.4 이상(zip), 베드락판 1.21.60 이상(.mcworld)
 - 지도: © [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자, [Overture Maps](https://overturemaps.org/)
 - 서울 밖은 Overture Maps 원본을 바로 읽습니다. 원본은 매달 새 판이 나오고 옛 판은 지워지므로 `index.json`과 `tiles/`, `map.json`을 새로 만들어 올려야 합니다.
 

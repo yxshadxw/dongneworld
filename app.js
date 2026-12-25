@@ -98,13 +98,13 @@ let spoke = false, inline = false;
 const setup = () => ({ t: 'init', base: new URL('.', document.baseURI).href, step: map.d.step, bbox: map.d.bbox, live });
 // 일꾼을 따로 띄울 수 없는 화면에서는 같은 엔진을 이 화면에서 바로 돌린다.
 async function here(m) {
-  if (typeof Engine === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'worker.js'; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
+  if (typeof Engine === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'worker.js?v=3'; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
   Engine.init(setup());
-  if (m.t === 'zip') return { z: Engine.zip(m.name, m.ferrite) };
+  if (m.t === 'zip') return { z: Engine.zip(m.name, m.kind) };
   return Engine.make(m.order, (s, p) => { $('ws').textContent = s; $('lane').firstChild.style.width = Math.round(p * 100) + '%'; });
 }
 function talk() {
-  worker = new Worker('worker.js');
+  worker = new Worker('worker.js?v=3');
   worker.onmessage = ({ data: m }) => {
     spoke = true;
     if (m.t === 'say') { $('ws').textContent = m.s; $('lane').firstChild.style.width = Math.round(m.p * 100) + '%'; }
@@ -198,24 +198,30 @@ new MutationObserver(redraw).observe(D, { attributes: true, attributeFilter: ['d
 let saver = null;
 if (window.claude?.use) claude.use('downloads').then(d => { saver = d; how(); }).catch(() => {});
 const framed = !!window.claude?.use;
+const kind = () => $('k-bedrock').checked ? 2 : $('k-ferrite').checked ? 1 : 0;
 function how() {
-  $('how').textContent = $('k-java').checked ? 'PC에서 압축을 풀어 나온 폴더를 .minecraft/saves에 넣으면 싱글플레이 목록에 보여요. 베드락판에서는 열리지 않아요.' : '압축을 풀어 ferrite-server convert anvil-to-fworld로 바꿔 쓰세요. 간판과 난간은 서버가 아직 읽지 못해 블록만 보일 수 있어요.';
+  $('how').textContent = [
+    '자바판 1.21.4 이상에서 열려요. PC에서 압축을 풀어 나온 폴더를 .minecraft/saves에 넣으면 싱글플레이 목록에 보여요. 간판과 소품이 가장 세밀해요.',
+    '압축을 풀어 ferrite-server convert anvil-to-fworld로 바꿔 쓰세요. 간판과 난간은 서버가 아직 읽지 못해 블록만 보일 수 있어요.',
+    '폰, 태블릿, 윈도우의 마인크래프트(1.21.60 이상)용이에요. 받은 파일을 누르면 마인크래프트가 열리면서 월드가 들어가요. 얇은 소품은 블록과 표지판으로 바꿔 담았어요.',
+  ][kind()];
 }
+if (matchMedia('(pointer:coarse)').matches) $('k-bedrock').checked = true;
 $('kinds').onchange = how;
 function close() { $('take').hidden = $('cover').hidden = true; }
 $('get').onclick = () => { $('take').hidden = $('cover').hidden = false; $('note').textContent = ''; how(); };
 $('shut').onclick = close; $('cover').onclick = close;
 $('save').onclick = async () => {
-  if (busy) return; busy = true; const b = $('save'), n = $('name').value.trim() || '우리 동네'; b.disabled = true; b.textContent = '묶는 중'; $('note').textContent = '';
+  if (busy) return; busy = true; const k = kind(), b = $('save'), n = $('name').value.trim() || '우리 동네'; b.disabled = true; b.textContent = '묶는 중'; $('note').textContent = '';
   try {
-    const { z } = await ask({ t: 'zip', name: n, ferrite: $('k-ferrite').checked });
-    const data = new Blob([z], { type: 'application/zip' }), filename = n.replace(/[\\/:*?"<>|]/g, '-') + '.zip';
+    const { z } = await ask({ t: 'zip', name: n, kind: k });
+    const data = new Blob([z], { type: k === 2 ? 'application/octet-stream' : 'application/zip' }), filename = n.replace(/[\\/:*?"<>|]/g, '-') + (k === 2 ? '.mcworld' : '.zip');
     if (saver) await saver.save({ filename, data });
     else if (framed) throw new Error('이 화면에서는 파일을 받을 수 없어요. 브라우저에서 이 페이지를 열어 받아 주세요.');
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     close();
   } catch (e) { $('note').textContent = /[가-힣]/.test(e?.message || '') ? e.message : '받기를 마치지 못했어요. 다시 눌러 주세요.'; }
-  b.disabled = false; b.textContent = 'zip 파일 받기'; busy = false;
+  b.disabled = false; b.textContent = '마크 월드 받기'; busy = false;
 };
 
 // ---------------------------------------------------------------- 시작

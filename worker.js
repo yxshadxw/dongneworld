@@ -1,5 +1,5 @@
 // 엔진 일꾼: 지도 조각을 받아 Rust(WASM)로 월드를 짓는다. 화면은 건드리지 않는다.
-if (typeof importScripts === 'function') importScripts('packs.js');
+if (typeof importScripts === 'function') importScripts('packs.js?v=3');
 else if (typeof require === 'function') globalThis.pack = require('./packs.js').pack;
 const Engine = (() => {
   let ex, isLive, step, box, base = '', canLive = false;
@@ -7,7 +7,7 @@ const Engine = (() => {
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm' : 'dongne.wasm');
+    const r = await get(live ? 'dongne-live.wasm?v=3' : 'dongne.wasm?v=3');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));
@@ -78,7 +78,7 @@ const Engine = (() => {
   return {
     init(c) { base = c.base; step = c.step; box = c.bbox; canLive = c.live; },
     make,
-    zip: (name, ferrite) => call('pack', name, ferrite ? 1 : 0),
+    zip: (name, kind) => call('pack', name, kind || 0),
   };
 })();
 
@@ -91,7 +91,7 @@ if (typeof importScripts === 'function') {
         postMessage({ t: 'made', ...r }, [r.verts, r.index, r.boxes, r.floor]);
       }
       if (m.t === 'zip') {
-        const z = Engine.zip(m.name, m.ferrite);
+        const z = Engine.zip(m.name, m.kind);
         postMessage({ t: 'zip', z }, [z.buffer]);
       }
     } catch (e) {
