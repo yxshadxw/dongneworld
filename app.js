@@ -135,22 +135,28 @@ $('make').onclick = async () => {
 // ---------------------------------------------------------------- 둘러보기
 function show(r) {
   $('pick').hidden = true; $('see').hidden = false;
-  if (!viewer) {
-    const gl = $('gl').getContext('webgl', { antialias: true, powerPreference: 'high-performance' });
-    const phone = matchMedia('(pointer:coarse)').matches;
-    if (!gl) { $('see').hidden = true; $('pick').hidden = false; throw new Error('이 브라우저에서는 3D를 볼 수 없어요.'); }
-    const font = '"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-    viewer = new Viewer(gl, (t, m) => atlas(t, m, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), font), { far: phone ? 90 : 150, shadow: phone ? 2048 : 4096 });
-    $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); viewer = null; tip('화면 메모리가 모자라요. 지도로 돌아가 크기를 줄여 주세요.'); });
-  }
-  viewer.tall = $('gl').clientWidth < $('gl').clientHeight;
-  viewer.load(r); made = r.info; mode(false); setNight(viewer.night > .5);
+  made = r.info;
   $('where').children[0].textContent = st.name || '우리 동네';
   $('where').children[1].textContent = `건물 ${made.buildings}채, 간판 ${made.signs}개`;
   $('name').value = st.name || '우리 동네';
+  if (!viewer) {
+    const gl = $('gl').getContext('webgl', { antialias: true, powerPreference: 'high-performance' });
+    const phone = matchMedia('(pointer:coarse)').matches;
+    const font = '"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+    try {
+      if (!gl) throw 0;
+      viewer = new Viewer(gl, (t, m) => atlas(t, m, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), font), { far: phone ? 90 : 150, shadow: phone ? 2048 : 4096 });
+    } catch { viewer = null; }
+    $('night').hidden = $('walk').hidden = !viewer; $('stick').hidden = true;
+    // 3D를 못 그리는 브라우저에서도 월드는 받을 수 있다.
+    if (!viewer) { clearTimeout(tipT); $('tip').textContent = '월드는 다 만들었어요. 이 브라우저에서는 3D로 볼 수 없으니 바로 받아 주세요.'; $('tip').hidden = false; return; }
+    if (!heard) { heard = true; $('gl').addEventListener('webglcontextlost', e => { e.preventDefault(); viewer = null; $('night').hidden = $('walk').hidden = $('stick').hidden = true; tip('화면 메모리가 모자라 3D를 껐어요. 월드는 그대로 받을 수 있어요.'); }); }
+  }
+  viewer.tall = $('gl').clientWidth < $('gl').clientHeight;
+  viewer.load(r); mode(false); setNight(viewer.night > .5);
   dirty = 2; loop();
 }
-let tipT; function tip(s) { $('tip').textContent = s; $('tip').hidden = false; clearTimeout(tipT); tipT = setTimeout(() => $('tip').hidden = true, 5000); }
+let tipT, heard = false; function tip(s) { $('tip').textContent = s; $('tip').hidden = false; clearTimeout(tipT); tipT = setTimeout(() => $('tip').hidden = true, 5000); }
 const keys = new Set(); let stick = [0, 0], last = 0, running = false;
 function loop(now) {
   if ($('see').hidden || !viewer) { running = false; return; }
@@ -222,7 +228,7 @@ async function start(saved) {
   frame(); choose(st.lon, st.lat, st.name || '석촌호수'); paint();
   document.fonts?.ready.then(redraw);
   // 원본 지도에 바로 연결되면 전국 어디든 만들 수 있다.
-  try { const r = await fetch(LIVE), t = await r.text(), ix = await fetch('index.json', { method: 'HEAD' }); if (r.ok && ix.ok && t.includes(map.d.release)) { live = map.opt.live = true; worker?.terminate(); worker = null; $('q').placeholder = '장소나 주소 찾기'; check(); redraw(); } } catch {}
+  try { const r = await fetch(LIVE), t = await r.text(), ix = await fetch('index.json', { method: 'HEAD' }); if (r.ok && ix.ok && t.includes(map.d.release)) { live = map.opt.live = true; worker?.terminate(); worker = null; $('q').placeholder = '장소나 주소 찾기'; $('map').setAttribute('aria-label', '지도. 만들고 싶은 곳을 누르세요.'); check(); redraw(); } } catch {}
 }
 window.claude?.hot?.ready ? claude.hot.ready(start) : start(window.claude?.hot?.data);
 }
