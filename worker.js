@@ -1,5 +1,5 @@
 // 엔진 일꾼: 지도 조각을 받아 Rust(WASM)로 월드를 짓는다. 화면은 건드리지 않는다.
-if (typeof importScripts === 'function') importScripts('packs.js?v=10', 'gov.js?v=10');
+if (typeof importScripts === 'function') importScripts('packs.js?v=11', 'gov.js?v=11');
 else if (typeof require === 'function') { globalThis.pack = require('./packs.js').pack; globalThis.Gov = require('./gov.js'); }
 const Engine = (() => {
   let ex, isLive, step, box, base = '', canLive = false;
@@ -7,7 +7,7 @@ const Engine = (() => {
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm?v=10' : 'dongne.wasm?v=10');
+    const r = await get(live ? 'dongne-live.wasm?v=11' : 'dongne.wasm?v=11');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));
@@ -36,6 +36,14 @@ const Engine = (() => {
     await Promise.all(Array.from({ length: Math.min(8, list.length) }, async () => {
       while (i < list.length) { const k = i++; await job(list[k], k); }
     }));
+  }
+  // 위성으로 잰 나무 조각. 없거나 못 받으면 나무만 어림해 심으면 되므로 멈추지 않는다.
+  let grove;
+  async function wood(cells) {
+    grove ||= get('tree/index.json').then(json, () => ({}));
+    const g = await grove, out = [];
+    await pool(cells.map(c => c.join('_')).filter(k => g.cells?.includes(k)), async k => { try { out.push(await get(`tree/${k}.bin?d=${g.date}`)); } catch {} });
+    return out;
   }
   const inside = b => b[0] >= box[0] && b[1] >= box[1] && b[2] <= box[2] && b[3] <= box[3];
 
@@ -70,7 +78,9 @@ const Engine = (() => {
         });
       }
     }
-    if (typeof Gov !== 'undefined') for (const t of await Gov.near(json(call('gov_cells', o)), get)) call('gov_tile', t);
+    const cells = json(call('gov_cells', o));
+    if (typeof Gov !== 'undefined') for (const t of await Gov.near(cells, get)) call('gov_tile', t);
+    for (const t of await wood(cells)) call('gov_tile', t);
     say('건물 세우고 간판 다는 중', .5);
     const info = json(call('build', o));
     const buf = [0, 1, 2, 3, 4, 5].map(k => call('buffer', undefined, k).buffer);
