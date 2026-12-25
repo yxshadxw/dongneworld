@@ -98,7 +98,7 @@ let spoke = false, inline = false;
 const setup = () => ({ t: 'init', base: new URL('.', document.baseURI).href, step: map.d.step, bbox: map.d.bbox, live });
 // 일꾼을 따로 띄울 수 없는 화면에서는 같은 엔진을 이 화면에서 바로 돌린다.
 async function here(m) {
-  for (const [have, src] of [[() => typeof Gov, 'gov.js?v=6'], [() => typeof Engine, 'worker.js?v=6']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
+  for (const [have, src] of [[() => typeof Gov, 'gov.js?v=7'], [() => typeof Engine, 'worker.js?v=7']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
   Engine.init(setup());
   if (m.t === 'zip') return { z: Engine.zip(m.name, m.kind) };
   if (m.t === 'gov') return { r: await Engine.gov(m, said) };
@@ -106,7 +106,7 @@ async function here(m) {
 }
 const said = (s, p) => { const g = !$('gov').hidden; $(g ? 'gs' : 'ws').textContent = s; $(g ? 'gbar' : 'lane').firstElementChild.style.width = Math.round(p * 100) + '%'; };
 function talk() {
-  worker = new Worker('worker.js?v=6');
+  worker = new Worker('worker.js?v=7');
   worker.onmessage = ({ data: m }) => {
     spoke = true;
     if (m.t === 'say') said(m.s, m.p);
@@ -139,7 +139,7 @@ function show(r) {
   $('pick').hidden = true; $('see').hidden = false;
   made = r.info; who = new Uint16Array(r.who); items = JSON.parse(new TextDecoder().decode(r.items)); $('card').hidden = true;
   $('where').children[0].textContent = st.name || '우리 동네';
-  $('where').children[1].textContent = `건물 ${made.buildings}채, 간판 ${made.signs}개` + (made.gov ? `, 국토부 자료 ${made.gov.added + made.gov.better}채` : '');
+  $('where').children[1].textContent = `건물 ${made.buildings}채, 간판 ${made.signs}개` + (made.gov ? `, 국토부 자료로 보완 ${made.gov.added + made.gov.better}채` : '');
   const guess = made.invented > 0 && made.filled || [];
   $('est').hidden = !guess.length; $('see').classList.toggle('est', guess.length > 0); $('est').open = false;
   $('est').children[0].textContent = `이 중 ${made.invented}채는 지도에 없어 추정`;
@@ -256,7 +256,9 @@ async function govShow(n) {
 }
 const openGov = () => { $('gov').hidden = $('cover').hidden = false; $('gs').textContent = ''; $('gbar').hidden = true; };
 $('togov').onclick = openGov; $('gx').onclick = close;
-$('fix').onclick = () => { $('back').onclick(); openGov(); };
+// 자료를 미리 시험해 볼 때만 쓰는 칸. 보통은 사이트에 담긴 자료를 알아서 쓴다.
+if (location.hash === '#file') $('togov').hidden = false;
+(async () => { try { const s = (await (await fetch('gov/index.json')).json()).sets; if (Object.keys(s).length) $('from').append(', 국토교통부'); } catch {} })();
 async function govDo(m, done) {
   if (busy) return; busy = true; $('gbar').hidden = false; $('gbar').firstElementChild.style.width = '1%'; $('gs').textContent = '파일을 여는 중'; $('gf').disabled = $('gout').disabled = $('gdel').disabled = true;
   try { await done((await ask({ t: 'gov', ...m })).r); } catch (e) { $('gs').textContent = /[가-힣]/.test(e?.message || '') ? e.message : '파일을 읽지 못했어요. 덜 받아진 파일이 아닌지 봐 주세요.'; }

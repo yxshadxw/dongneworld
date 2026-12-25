@@ -59,7 +59,6 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
 #est[open]{background:#14181f}
 #est div{padding:0 14px 12px;max-height:42vh;overflow:auto}#est p{margin:0 0 8px}#est ul{margin:0;padding:0 0 0 18px}
 .est #tip{top:calc(var(--top) + 122px)}
-#est button{width:100%;margin-top:10px;background:var(--lane);color:#14181f;min-height:44px}
 #card{position:absolute;left:calc(var(--left) + 12px);right:calc(var(--right) + 12px);bottom:calc(var(--bot) + 74px);max-height:46vh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px;box-shadow:0 4px 24px #0006;padding:14px 16px 16px;display:grid;gap:10px;z-index:2;-webkit-user-select:text;user-select:text}
 #card h2{font-size:23px;overflow-wrap:anywhere}#card .row{align-items:flex-start}#card .row button{flex:none}
 #card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:15px}#card dt{color:var(--dim);white-space:nowrap}#card dd{margin:0;overflow-wrap:anywhere}
@@ -93,13 +92,13 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
     <fieldset id="sizes" aria-label="크기"></fieldset>
     <label class="tick"><input type="checkbox" id="hanok"> 낮은 집은 한옥으로 짓기</label>
     <button class="sign" id="make">이 동네 만들기</button>
-    <button class="plain" id="togov">진짜 건물 자료 넣기</button>
+    <button class="plain" id="togov" hidden>진짜 건물 자료 넣기</button>
   </section>
 </main>
 <section id="see" hidden>
   <canvas id="gl" class="full" aria-label="만들어진 동네 3D 화면"></canvas>
   <div class="hud" id="up"><button id="back" aria-label="지도로 돌아가기">지도</button><div id="where"><b></b><span></span></div></div>
-  <details id="est" hidden><summary></summary><div><p>지도에 터만 있고 건물 모양이 없는 곳이에요. 이름과 터는 진짜고, 건물 자리와 높이는 추정이라 실제와 달라요.</p><ul></ul><button id="fix">진짜 건물로 바꾸는 방법</button></div></details>
+  <details id="est" hidden><summary></summary><div><p>지도에도 국토교통부 자료에도 건물 모양이 없는 곳이에요. 이름과 터는 진짜고, 건물 자리와 높이는 추정이라 실제와 달라요.</p><ul></ul></div></details>
   <div id="tip" hidden></div>
   <div id="stick" hidden aria-hidden="true"><i></i></div>
   <section id="card" hidden aria-live="polite"><div class="row"><div><span id="kindof"></span><h2 id="ct"></h2></div><button id="cx">닫기</button></div><dl></dl><p id="cs"></p><ul></ul><button id="cw">여기서 걷기</button></section>
@@ -129,6 +128,6 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
   <p id="gs" role="status"></p>
   <div class="row" id="gmore" hidden><button id="gout">작은 파일로 내보내기</button><button id="gdel">지우기</button></div>
 </section>
-<script src="packs.js?v=6"></script><script src="atlas.js?v=6"></script><script src="map.js?v=6"></script><script src="viewer.js?v=6"></script><script src="gov.js?v=6"></script><script src="app.js?v=6"></script>
+<script src="packs.js?v=7"></script><script src="atlas.js?v=7"></script><script src="map.js?v=7"></script><script src="viewer.js?v=7"></script><script src="gov.js?v=7"></script><script src="app.js?v=7"></script>
 </body>
 </html>

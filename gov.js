@@ -23,7 +23,7 @@ const Gov = (() => {
     const d = await bytes(at, at + len), v = new DataView(d.buffer), out = [];
     for (let i = 0, p = 0; i < n && p + 46 <= d.length; i++) {
       const nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true);
-      const it = { name: new TextDecoder('euc-kr').decode(d.subarray(p + 46, p + 46 + nl)), how: v.getUint16(p + 10, true), locked: v.getUint16(p + 8, true) & 1, size: v.getUint32(p + 20, true), full: v.getUint32(p + 24, true), at: v.getUint32(p + 42, true) };
+      const it = { name: new TextDecoder('euc-kr').decode(d.subarray(p + 46, p + 46 + nl)), how: v.getUint16(p + 10, true), locked: v.getUint16(p + 8, true) & 1, crc: v.getUint32(p + 16, true), size: v.getUint32(p + 20, true), full: v.getUint32(p + 24, true), at: v.getUint32(p + 42, true) };
       for (let x = p + 46 + nl, end = x + xl; x + 4 <= end;) {
         const id = v.getUint16(x, true), l = v.getUint16(x + 2, true); let y = x + 4;
         if (id === 1) { if (it.full === 0xffffffff) { it.full = big(v, y); y += 8; } if (it.size === 0xffffffff) { it.size = big(v, y); y += 8; } if (it.at === 0xffffffff) it.at = big(v, y); }
@@ -44,17 +44,39 @@ const Gov = (() => {
 
   // zip 하나 또는 풀어 둔 shp, dbf, prj 세 파일을 받는다.
   async function sets(files) {
-    const out = new Map(), put = (name, get, size) => { const m = /^(.*)\.(shp|dbf|prj)$/i.exec(name); if (!m) return; const s = out.get(m[1]) || out.set(m[1], { name: m[1].split('/').pop() }).get(m[1]); s[m[2].toLowerCase()] = { get, size }; };
+    const out = new Map(), put = (name, get, size, crc) => { const m = /^(.*)\.(shp|dbf|prj)$/i.exec(name); if (!m) return; const s = out.get(m[1]) || out.set(m[1], { name: m[1].split('/').pop() }).get(m[1]); s[m[2].toLowerCase()] = { get, size, crc }; };
     for (const f of files) {
       if (!/\.zip$/i.test(f.name)) { put(f.name, async () => f.stream(), f.size); continue; }
       for (const it of await entries(f)) {
         if (/\.zip$/i.test(it.name)) {
           const inner = await new Response(await open(f, it)).blob();
-          for (const q of await entries(inner)) put(it.name + '/' + q.name, () => open(inner, q), q.full);
-        } else put(it.name, () => open(f, it), it.full);
+          for (const q of await entries(inner)) put(it.name + '/' + q.name, () => open(inner, q), q.full, q.crc);
+        } else put(it.name, () => open(f, it), it.full, it.crc);
       }
     }
     return [...out.values()].filter(s => s.shp && s.dbf);
+  }
+
+  // 원본 한 벌을 읽어 조각으로 바꾼다. 조각은 하나씩 put(이름, 바이트)으로 내보낸다.
+  async function turn(s, call, say, put, crc32) {
+    if (!s.prj) throw new Error('좌표계 파일(.prj)이 없어요. 받은 zip을 그대로 써 주세요.');
+    const total = s.shp.size + s.dbf.size || 1; let done = 0;
+    call('gov_begin', s.name + '.shp\n' + await new Response(await s.prj.get()).text());
+    for (const [k, part, label] of [[0, s.shp, '건물 모양'], [1, s.dbf, '층수와 이름']]) {
+      let got = 0, sum = 0;
+      await each(await part.get(), b => { call('gov_feed', b, k); got += b.length; if (crc32) sum = crc32(b, sum); done += b.length; say(`${label} 읽는 중 ${Math.round(done / total * 100)}%`, done / total * .9); });
+      if (part.size && got !== part.size) throw new Error(`${label} 파일이 끊겼어요 (${got} / ${part.size}). 다시 받아 주세요.`);
+      if (crc32 && part.crc !== undefined && sum >>> 0 !== part.crc) throw new Error(`${label} 파일의 내용이 상했어요. 다시 받아 주세요.`);
+    }
+    say('동네별로 나누는 중', .92);
+    const raw = call('gov_raw'); let words;
+    try { words = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch { words = new TextDecoder('euc-kr').decode(raw); }
+    const r = JSON.parse(new TextDecoder().decode(call('gov_finish', words))), tag = (/AL_D010_(\d+)/i.exec(s.name)?.[1] || s.name).replace(/[^\w가-힣-]/g, '');
+    r.broken = (words.match(/\ufffd/g) || []).length; r.words = raw.length;
+    if (!r.cells.length) throw new Error('건물 위치를 읽지 못했어요. 좌표계가 다른 파일인 것 같아요.');
+    let i = 0;
+    for (const [x, y] of r.cells) { await put(`${x}_${y}.${tag}`, call('gov_take', undefined, x, y)); if (!(++i % 20)) say(`담는 중 ${i}/${r.cells.length}`, .93 + i / r.cells.length * .07); }
+    return { tag, r, cells: r.cells };
   }
 
   async function take(files, call, say) {
@@ -72,22 +94,9 @@ const Gov = (() => {
     if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 큰 압축 파일을 읽지 못해요. 크롬이나 사파리 최신판에서 해 주세요.');
     const list = await sets(files.filter(f => !small.includes(f)));
     if (!list.length) throw new Error('파일 안에 건물 자료(.shp, .dbf)가 없어요. 받은 zip을 풀지 말고 그대로 골라 주세요.');
-    const total = list.reduce((a, s) => a + s.shp.size + s.dbf.size, 0) || 1; let done = 0;
     for (const s of list) {
-      if (!s.prj) throw new Error('좌표계 파일(.prj)이 없어요. 받은 zip을 그대로 골라 주세요.');
-      call('gov_begin', s.name + '.shp\n' + await new Response(await s.prj.get()).text());
-      for (const [k, part, label] of [[0, s.shp, '건물 모양'], [1, s.dbf, '층수와 이름']]) {
-        await each(await part.get(), b => { call('gov_feed', b, k); done += b.length; say(`${label} 읽는 중 ${Math.round(done / total * 100)}%`, done / total * .9); });
-      }
-      say('동네별로 나누는 중', .92);
-      const raw = call('gov_raw'); let words;
-      try { words = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch { words = new TextDecoder('euc-kr').decode(raw); }
-      const r = JSON.parse(new TextDecoder().decode(call('gov_finish', words))), tag = (/AL_D010_(\d+)/i.exec(s.name)?.[1] || s.name).replace(/[^\w가-힣-]/g, '');
-      if (!r.cells.length) throw new Error('건물 위치를 읽지 못했어요. 좌표계가 다른 파일인 것 같아요.');
-      let i = 0;
-      for (const [x, y] of r.cells) { await keep(`${x}_${y}.${tag}`, call('gov_take', undefined, x, y)); if (!(++i % 20)) say(`이 기기에 담는 중 ${i}/${r.cells.length}`, .93 + i / r.cells.length * .07); }
-      const old = n.sets.find(q => q.tag === tag);
-      n.sets = n.sets.filter(q => q !== old).concat({ tag, name: s.name, n: r.n, date: r.date, cells: r.cells });
+      const { tag, r, cells } = await turn(s, call, say, (k, b) => keep(k, b));
+      n.sets = n.sets.filter(q => q.tag !== tag).concat({ tag, name: s.name, n: r.n, date: r.date, cells });
     }
     await save(n); return n;
   }
@@ -114,10 +123,11 @@ const Gov = (() => {
     for (const [x, y] of cells) {
       const k = `${x}_${y}`;
       for (const s of n.sets) if (s.cells.some(c => c[0] === x && c[1] === y)) { const b = await read(`${k}.${s.tag}`); if (b) out.push(b); }
-      for (let i = 0; i < (site[k] || 0); i++) out.push(await get(`gov/${k}${i ? '.' + i : ''}.bin`));
+      // 사이트에 미리 담아 둔 조각. 이 구역에 필요한 것만 받는다.
+      for (const t of site.cells?.[k] || []) if (!n.sets.some(s => s.tag === t)) out.push(await get(`gov/${k}.${t}.bin?d=${site.sets?.[t]?.date || ''}`));
     }
     return out;
   }
-  return { take, pack, drop, near, note };
+  return { take, pack, drop, near, note, sets, turn };
 })();
 if (typeof module !== 'undefined') module.exports = Gov;
