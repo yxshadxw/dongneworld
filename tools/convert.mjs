@@ -1,6 +1,7 @@
 // 국토교통부 GIS건물통합정보(V-World에서 받은 zip)를 동네월드가 읽는 작은 조각으로 바꾼다.
 //
-//   node tools/convert.mjs "<zip이 든 폴더나 zip 파일>"   바꾸고 검사한 뒤 gov/ 에 담는다
+//   node tools/convert.mjs "<zip이 든 폴더나 zip 파일>"   바꾸고 검사한 뒤 gov/ 에 담는다. 시·도 파일이 여럿이면 차례로 모두 한다
+//   node tools/convert.mjs --look "<폴더>"               무슨 자료인지 보기만 하고 아무것도 담지 않는다
 //   node tools/convert.mjs --pack <폴더>              gov/ 를 30MB 아래 파일 몇 개로 묶는다(저장소에 올릴 수 없을 때)
 //   node tools/convert.mjs <묶은 .dongne 파일들>       묶은 것을 gov/ 에 다시 푼다
 //   node tools/convert.mjs --check                       gov/ 에 담긴 것을 다시 검사한다
@@ -18,7 +19,9 @@ if (+process.versions.node.split('.')[0] < 20) stop(`Node 20 이상이 필요해
 const Gov = createRequire(import.meta.url)('../gov.js');
 
 // ---- 엔진(dongne.wasm)
-const ex = (await WebAssembly.instantiate(fs.readFileSync(path.join(root, 'dongne.wasm')), {})).instance.exports, dec = new TextDecoder();
+// 시·도마다 새로 띄워서 앞 자료가 메모리에 남지 않게 한다.
+const wasm = new WebAssembly.Module(fs.readFileSync(path.join(root, 'dongne.wasm'))), dec = new TextDecoder();
+let ex; const fresh = () => { ex = new WebAssembly.Instance(wasm, {}).exports; }; fresh();
 function call(name, input, ...args) {
   if (input !== undefined) { const b = typeof input === 'string' ? new TextEncoder().encode(input) : input, p = ex.input(b.length); new Uint8Array(ex.memory.buffer, p, b.length).set(b); }
   const bad = ex[name](...args), r = new Uint8Array(ex.memory.buffer, ex.out_ptr(), ex.out_len()).slice();
@@ -51,7 +54,7 @@ function check() {
   console.log(`검사 통과: 조각 ${files}개, 모두 ${mb(size)}, 가장 큰 것 ${mb(big)}`);
 }
 
-const arg = process.argv[2];
+const only = process.argv[2] === '--look', arg = process.argv[only ? 3 : 2];
 if (arg === '--check') { check(); process.exit(0); }
 // ---- 묶고 풀기
 if (arg === '--pack') {
@@ -86,36 +89,59 @@ const found = [];
 if (!found.length) stop('그 폴더에 zip이나 shp 파일이 없어요.');
 console.log('찾은 파일:'); for (const p of found) console.log(`  ${path.basename(p)} (${mb(fs.statSync(p).size)})`);
 
-let sets;
-try {
-  const files = await Promise.all(found.map(async p => { const b = await fs.openAsBlob(p); Object.defineProperty(b, 'name', { value: path.basename(p) }); return b; }));
-  sets = await Gov.sets(files);
-} catch (e) { stop(`파일을 열지 못했어요: ${e.message}`); }
+// zip 하나가 상했어도 나머지는 계속한다.
+const sets = [], failed = [];
+for (const [dir, list] of Map.groupBy ? Map.groupBy(found, p => /\.zip$/i.test(p) ? p : path.dirname(p)) : [['', found]]) {
+  try {
+    const files = await Promise.all(list.map(async p => { const b = await fs.openAsBlob(p); Object.defineProperty(b, 'name', { value: path.basename(p) }); return b; }));
+    sets.push(...await Gov.sets(files));
+  } catch (e) { failed.push(`${path.basename(dir)}: ${e.message}`); }
+}
+// 무슨 자료인지 머리글과 첫 줄만 읽어 알려 준다.
+async function describe(s) {
+  const head = async (part, n) => { const r = (await part.get()).getReader(); let b = Buffer.alloc(0); while (b.length < n) { const { done, value } = await r.read(); if (done) break; b = Buffer.concat([b, value]); } await r.cancel().catch(() => {}); return b; };
+  const d = await head(s.dbf, 200000), hl = d.readUInt16LE(8), rl = d.readUInt16LE(10), kr = new TextDecoder('euc-kr'), cols = [];
+  for (let o = 32, at = 1; o + 32 <= hl && d[o] !== 13; o += 32) { const n = kr.decode(d.subarray(o, o + 11)).split('\0')[0]; cols.push([n, String.fromCharCode(d[o + 11]), at, d[o + 16]]); at += d[o + 16]; }
+  const kind = { 1: '점', 3: '선', 5: '면', 8: '점 묶음', 11: '점', 13: '선', 15: '면', 21: '점', 23: '선', 25: '면' }[(await head(s.shp, 100)).readInt32LE(32)] || '모름';
+  const prj = s.prj ? (await new Response(await s.prj.get()).text()).match(/^\w+\["([^"]+)/)?.[1] : '없음';
+  const cell = i => cols.map(([n, , at, l]) => `${n}=${kr.decode(d.subarray(hl + rl * i + at, hl + rl * i + at + l)).replace(/\0/g, '').trim()}`).join(' | ').slice(0, 900);
+  console.log(`\n[${s.name}] ${kind} ${d.readUInt32LE(4).toLocaleString()}개, 좌표계 ${prj}, shp ${mb(s.shp.size)}, dbf ${mb(s.dbf.size)}\n  열: ${cols.map(c => `${c[0]}(${c[1]}${c[3]})`).join(' ')}\n  첫 줄: ${cell(0)}\n  둘째 줄: ${cell(1)}`);
+}
 const ours = sets.filter(s => /AL_D010/i.test(s.name));
-for (const s of sets) if (!ours.includes(s)) console.log(`  건너뜀: ${s.name} (GIS건물통합정보 전체데이터가 아님)`);
+for (const s of sets) if (only || !ours.includes(s)) { if (!only) console.log(`\n아직 쓰지 않는 자료라 건너뛰어요: ${s.name}`); try { await describe(s); } catch (e) { console.log(`  ${s.name}: 머리글을 읽지 못했어요 (${e.message})`); } }
+for (const f of failed) console.log(`\n열지 못한 파일: ${f}`);
+if (only) process.exit(failed.length ? 1 : 0);
 if (!ours.length) stop('GIS건물통합정보 전체데이터(AL_D010_…)가 없어요.');
 // 같은 시·도가 둘이면(zip과 압축을 푼 폴더처럼) 기준일이 새로운 하나만 쓴다.
 const pick = new Map();
-for (const s of ours) { const t = /AL_D010_(\d+)_?(\d*)/i.exec(s.name), old = pick.get(t[1]); if (!old || t[2] > old.d) pick.set(t[1], { s, d: t[2] }); }
+for (const s of ours) { const t = /AL_D010_(\d+)_?(\d*)/i.exec(s.name), old = pick.get(t[1]); if (!old || t[2] > old.d || t[2] === old.d && s.dbf.size > old.s.dbf.size) pick.set(t[1], { s, d: t[2] }); }
+if (pick.size < ours.length) console.log(`\n같은 시·도가 겹친 ${ours.length - pick.size}개는 하나만 써요.`);
 
 fs.mkdirSync(out, { recursive: true });
-for (const { s } of pick.values()) {
-  console.log(`\n${s.name} 바꾸는 중`);
+let turnNo = 0;
+for (const [code, { s, d }] of pick) {
+  turnNo++;
+  const had = readIndex().sets[code];
+  if (had && had.size === s.dbf.size && had.date.replace(/-/g, '') === d && !process.argv.includes('--again')) { console.log(`\n[${turnNo}/${pick.size}] ${s.name}: 이미 담겨 있어 건너뛰어요.`); continue; }
+  fresh();
+  const bad = m => { failed.push(`${s.name}: ${m}`); console.log('  담지 않음: ' + m); };
+  console.log(`\n[${turnNo}/${pick.size}] ${s.name} 바꾸는 중`);
   const tmp = new Map(); let last = '', t0 = Date.now(), res;
   try { res = await Gov.turn(s, call, m => { const k = m.replace(/\d+%$/, v => Math.floor(parseInt(v) / 20) * 20 + '%'); if (k !== last) { last = k; if (!/담는/.test(k)) console.log('  ' + k); } }, (k, b) => { tmp.set(k, b); }, zlib.crc32); }
-  catch (e) { stop(`${e.message}\n원본이 덜 받아졌거나 다른 파일일 수 있어요. gov/ 폴더는 그대로 두었어요.`); }
+  catch (e) { bad(e.message); continue; }
   const { tag, r } = res, pct = (a, b) => (a / Math.max(1, b) * 100).toFixed(1) + '%';
   const kept = [...tmp.values()].reduce((a, b) => a + JSON.parse(dec.decode(call('gov_look', b))).n, 0);
   console.log(`  건물 ${r.n.toLocaleString()}채, 층수 있음 ${pct(r.floors, r.n)}, 높이 있음 ${pct(r.highs, r.n)}, 우리나라 밖 좌표 ${r.away}, 조각 ${tmp.size}개, ${((Date.now() - t0) / 1000).toFixed(0)}초`);
   // 하나라도 이상하면 담지 않는다.
-  if (r.n < 1000 && !process.argv.includes('--small')) stop('건물이 1,000채도 안 돼요. 변동자료이거나 잘린 파일일 수 있어요.');
-  if (r.away > r.n * .001 + 5) stop('좌표가 우리나라 밖인 건물이 많아요. 좌표계가 잘못 읽혔어요.');
-  if (r.floors < r.n * .3) stop('층수가 있는 건물이 30%도 안 돼요. 열 순서가 바뀐 파일일 수 있어요.');
-  if (r.broken > r.words * .001 + 5) stop('한글이 깨진 이름이 많아요. 문자 부호가 다른 파일이에요.');
+  if (r.n < 1000 && !process.argv.includes('--small')) { bad('건물이 1,000채도 안 돼요. 변동자료이거나 잘린 파일일 수 있어요.'); continue; }
+  if (r.away > r.n * .001 + 5) { bad('좌표가 우리나라 밖인 건물이 많아요. 좌표계가 잘못 읽혔어요.'); continue; }
+  if (r.floors < r.n * .3) { bad('층수가 있는 건물이 30%도 안 돼요. 열 순서가 바뀐 파일일 수 있어요.'); continue; }
+  if (r.broken > r.words * .001 + 5) { bad('한글이 깨진 이름이 많아요. 문자 부호가 다른 파일이에요.'); continue; }
   const ix = readIndex();
   wipe(ix, tag);
   for (const [k, b] of tmp) { fs.writeFileSync(path.join(out, k + '.bin'), b); const c = k.slice(0, k.indexOf('.')); (ix.cells[c] ||= []).push(tag); }
-  ix.sets[tag] = { name: s.name, date: r.date, kept, source: '국토교통부 GIS건물통합정보 (CC BY)' };
+  ix.sets[tag] = { name: s.name, date: r.date, kept, size: s.dbf.size, source: '국토교통부 GIS건물통합정보 (CC BY)' };
   fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(ix));
 }
 console.log('\n담은 것 검사'); check();
+if (failed.length) { console.log(`\n담지 못한 것 ${failed.length}개:`); for (const f of failed) console.log('  ' + f); process.exit(1); }
