@@ -1,5 +1,5 @@
 // 엔진 일꾼: 지도 조각을 받아 Rust(WASM)로 월드를 짓는다. 화면은 건드리지 않는다.
-if (typeof importScripts === 'function') importScripts('packs.js?v=3');
+if (typeof importScripts === 'function') importScripts('packs.js?v=4');
 else if (typeof require === 'function') globalThis.pack = require('./packs.js').pack;
 const Engine = (() => {
   let ex, isLive, step, box, base = '', canLive = false;
@@ -7,7 +7,7 @@ const Engine = (() => {
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm?v=3' : 'dongne.wasm?v=3');
+    const r = await get(live ? 'dongne-live.wasm?v=4' : 'dongne.wasm?v=4');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));

@@ -98,13 +98,13 @@ let spoke = false, inline = false;
 const setup = () => ({ t: 'init', base: new URL('.', document.baseURI).href, step: map.d.step, bbox: map.d.bbox, live });
 // 일꾼을 따로 띄울 수 없는 화면에서는 같은 엔진을 이 화면에서 바로 돌린다.
 async function here(m) {
-  if (typeof Engine === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'worker.js?v=3'; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
+  if (typeof Engine === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'worker.js?v=4'; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
   Engine.init(setup());
   if (m.t === 'zip') return { z: Engine.zip(m.name, m.kind) };
   return Engine.make(m.order, (s, p) => { $('ws').textContent = s; $('lane').firstChild.style.width = Math.round(p * 100) + '%'; });
 }
 function talk() {
-  worker = new Worker('worker.js?v=3');
+  worker = new Worker('worker.js?v=4');
   worker.onmessage = ({ data: m }) => {
     spoke = true;
     if (m.t === 'say') { $('ws').textContent = m.s; $('lane').firstChild.style.width = Math.round(m.p * 100) + '%'; }
@@ -138,6 +138,10 @@ function show(r) {
   made = r.info;
   $('where').children[0].textContent = st.name || '우리 동네';
   $('where').children[1].textContent = `건물 ${made.buildings}채, 간판 ${made.signs}개`;
+  const guess = made.invented > 0 && made.filled || [];
+  $('est').hidden = !guess.length; $('see').classList.toggle('est', guess.length > 0); $('est').open = false;
+  $('est').children[0].textContent = `이 중 ${made.invented}채는 지도에 없어 추정`;
+  $('est').children[1].lastElementChild.replaceChildren(...guess.map(f => Object.assign(document.createElement('li'), { textContent: `${f.name} ${f.count}채` })));
   $('name').value = st.name || '우리 동네';
   if (!viewer) {
     const gl = $('gl').getContext('webgl', { antialias: true, powerPreference: 'high-performance' });
