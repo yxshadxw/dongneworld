@@ -1,7 +1,7 @@
 // 국토교통부 GIS건물통합정보(V-World에서 받은 zip)를 동네월드가 읽는 작은 조각으로 바꾼다.
 //
 //   node tools/convert.mjs "<zip이 든 폴더나 zip 파일>"   바꾸고 검사한 뒤 gov/ 에 담는다. 시·도 파일이 여럿이면 차례로 모두 한다
-//   node tools/convert.mjs --look "<폴더>"               무슨 자료인지 보기만 하고 아무것도 담지 않는다
+//   node tools/convert.mjs --look "<폴더>"               무슨 자료인지, 어떤 열과 값이 들었는지 보기만 하고 아무것도 담지 않는다
 //   node tools/convert.mjs --pack <폴더>              gov/ 를 30MB 아래 파일 몇 개로 묶는다(저장소에 올릴 수 없을 때)
 //   node tools/convert.mjs <묶은 .dongne 파일들>       묶은 것을 gov/ 에 다시 푼다
 //   node tools/convert.mjs --check                       gov/ 에 담긴 것을 다시 검사한다
@@ -86,6 +86,9 @@ const found = [];
   if (fs.statSync(p).isFile()) { if (/\.(zip|shp|dbf|prj)$/i.test(p)) found.push(p); return; }
   if (depth < 3) for (const n of fs.readdirSync(p)) look(path.join(p, n), depth + 1);
 })(arg, 0);
+// 다운로드 폴더처럼 다른 파일이 섞인 곳에서는 지도 자료만 연다.
+const MAP = /국가기본도|AL_D\d|LSMD/i, mine = found.filter(p => MAP.test(path.basename(p).normalize('NFC')));
+if (mine.length && mine.length < found.length) { console.log(`지도 자료가 아닌 파일 ${found.length - mine.length}개는 열지 않아요.`); found.splice(0, found.length, ...mine); }
 if (!found.length) stop('그 폴더에 zip이나 shp 파일이 없어요.');
 console.log('찾은 파일:'); for (const p of found) console.log(`  ${path.basename(p)} (${mb(fs.statSync(p).size)})`);
 
@@ -94,7 +97,7 @@ const sets = [], failed = [];
 for (const [dir, list] of Map.groupBy ? Map.groupBy(found, p => /\.zip$/i.test(p) ? p : path.dirname(p)) : [['', found]]) {
   try {
     const files = await Promise.all(list.map(async p => { const b = await fs.openAsBlob(p); Object.defineProperty(b, 'name', { value: path.basename(p) }); return b; }));
-    sets.push(...await Gov.sets(files));
+    for (const s of await Gov.sets(files)) sets.push(Object.assign(s, { zip: path.basename(dir || list[0]) }));
   } catch (e) { failed.push(`${path.basename(dir)}: ${e.message}`); }
 }
 // 무슨 자료인지 머리글과 첫 줄만 읽어 알려 준다.
@@ -107,8 +110,56 @@ async function describe(s) {
   const cell = i => cols.map(([n, , at, l]) => `${n}=${kr.decode(d.subarray(hl + rl * i + at, hl + rl * i + at + l)).replace(/\0/g, '').trim()}`).join(' | ').slice(0, 900);
   console.log(`\n[${s.name}] ${kind} ${d.readUInt32LE(4).toLocaleString()}개, 좌표계 ${prj}, shp ${mb(s.shp.size)}, dbf ${mb(s.dbf.size)}\n  열: ${cols.map(c => `${c[0]}(${c[1]}${c[3]})`).join(' ')}\n  첫 줄: ${cell(0)}\n  둘째 줄: ${cell(1)}`);
 }
+// 국가기본도는 "국가기본도_<층>_<시·도>.zip"으로 온다. 층마다 어느 시·도가 왔는지, 어떤 열과 값이 들었는지 모아 보여 준다.
+const REGIONS = ['서울', '부산', '대구', '인천', '대전', '울산', '세종', '경기', '강원특별자치도', '충북', '충남', '전북특별자치도', '전남광주통합특별시', '경북', '경남', '제주'];
+const baseOf = z => /^국가기본도_(.+?)_([^_]+?)(?: ?\(\d+\))?\.zip$/i.exec(z.normalize('NFC'));
+async function values(s) {
+  const kr = new TextDecoder('euc-kr'), rd = (await s.dbf.get()).getReader(); let b = Buffer.alloc(0), cols = null, hl, rl, n = 0;
+  const count = [];
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    b = b.length ? Buffer.concat([b, value]) : Buffer.from(value);
+    if (!cols) {
+      if (b.length < 32 || b.length < b.readUInt16LE(8)) continue;
+      hl = b.readUInt16LE(8); rl = b.readUInt16LE(10); cols = [];
+      for (let o = 32, at = 1; o + 32 <= hl && b[o] !== 13; o += 32) { cols.push([kr.decode(b.subarray(o, o + 11)).split('\0')[0], at, b[o + 16]]); count.push(new Map()); at += b[o + 16]; }
+      b = b.subarray(hl);
+    }
+    let i = 0;
+    for (; i + rl <= b.length; i += rl) { n++; cols.forEach(([, at, l], c) => { const m = count[c]; if (!m) return; const k = b.toString('latin1', i + at, i + at + l); m.set(k, (m.get(k) || 0) + 1); if (m.size > 400) count[c] = null; }); }
+    b = b.subarray(i);
+  }
+  return cols.map(([name], c) => count[c] ? `    ${name}: ` + [...count[c]].sort((a, b) => b[1] - a[1]).slice(0, 45).map(([k, v]) => `${kr.decode(Buffer.from(k, 'latin1')).replace(/\0/g, '').trim() || '(빈칸)'} ${v}`).join(', ') : `    ${name}: 값이 400가지가 넘어요`).join('\n');
+}
+// 테이블정의서(xlsx)의 글자만 줄마다 읽는다.
+async function sheet(p) {
+  const f = await fs.openAsBlob(p), files = await Gov.entries(f), text = async n => { const it = files.find(q => q.name === n); return it ? await new Response(await Gov.open(f, it)).text() : ''; };
+  const un = t => t.replace(/<rPh[\s\S]*?<\/rPh>/g, '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  const words = [...(await text('xl/sharedStrings.xml')).matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => un(m[1]));
+  let r = '';
+  for (const it of files.filter(q => /^xl\/worksheets\/sheet\d+\.xml$/.test(q.name))) for (const row of (await text(it.name)).matchAll(/<row[\s\S]*?<\/row>/g)) {
+    const v = [...row[0].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map(m => { const x = un((/<v>([\s\S]*?)<\/v>/.exec(m[2] || '') || /<is>([\s\S]*?)<\/is>/.exec(m[2] || '') || [])[1] || ''); return /t="s"/.test(m[1]) ? words[+x] || '' : x; }).filter(Boolean);
+    if (v.length) r += '    ' + v.join(' | ') + '\n';
+  }
+  return r;
+}
+async function survey() {
+  const by = new Map();
+  for (const s of sets) { const m = baseOf(s.zip); if (m) { const l = by.get(m[1]) || by.set(m[1], new Map()).get(m[1]); (l.get(m[2]) || l.set(m[2], []).get(m[2])).push(s); } }
+  for (const [layer, l] of [...by].sort()) {
+    console.log(`\n================ 국가기본도 ${layer}`);
+    const none = REGIONS.filter(r => !l.has(r)); console.log(`  받은 시·도 ${l.size}곳${none.length ? `, 없는 곳: ${none.join(', ')}` : ''}, 압축을 풀면 ${mb([...l.values()].flat().reduce((a, s) => a + s.shp.size + s.dbf.size, 0))}`);
+    const [r, small] = [...l].sort((a, b) => a[1].reduce((n, s) => n + s.dbf.size, 0) - b[1].reduce((n, s) => n + s.dbf.size, 0))[0];
+    console.log(`  아래는 가장 작은 ${r}의 내용`);
+    for (const s of small) { try { await describe(s); console.log('  값마다 몇 개인지'); console.log(await values(s)); } catch (e) { console.log(`  ${s.name}: 읽지 못했어요 (${e.message})`); } }
+  }
+  const all = []; (function go(p, d) { if (fs.statSync(p).isFile()) all.push(p); else if (d < 3) for (const n of fs.readdirSync(p)) go(path.join(p, n), d + 1); })(arg, 0);
+  for (const p of all.filter(p => /테이블정의서.*\.xlsx$/i.test(p.normalize('NFC')) && !/\(\d+\)\.xlsx$/.test(p))) { console.log(`\n---------------- ${path.basename(p)}`); try { console.log(await sheet(p)); } catch (e) { console.log(`  읽지 못했어요 (${e.message})`); } }
+  const half = all.filter(p => /\.(crdownload|part|tmp)$/i.test(p)); if (half.length) console.log(`\n아직 다 받지 않은 파일 ${half.length}개: ${half.map(p => path.basename(p)).join(', ')}`);
+}
 const ours = sets.filter(s => /AL_D010/i.test(s.name));
-for (const s of sets) if (only || !ours.includes(s)) { if (!only) console.log(`\n아직 쓰지 않는 자료라 건너뛰어요: ${s.name}`); try { await describe(s); } catch (e) { console.log(`  ${s.name}: 머리글을 읽지 못했어요 (${e.message})`); } }
+if (only) await survey();
+for (const s of sets) if (!baseOf(s.zip) && (only || !ours.includes(s))) { if (!only) console.log(`\n아직 쓰지 않는 자료라 건너뛰어요: ${s.name}`); try { await describe(s); } catch (e) { console.log(`  ${s.name}: 머리글을 읽지 못했어요 (${e.message})`); } }
 for (const f of failed) console.log(`\n열지 못한 파일: ${f}`);
 if (only) process.exit(failed.length ? 1 : 0);
 if (!ours.length) stop('GIS건물통합정보 전체데이터(AL_D010_…)가 없어요.');

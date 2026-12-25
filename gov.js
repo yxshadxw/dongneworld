@@ -130,6 +130,6 @@ const Gov = (() => {
     }
     return out;
   }
-  return { take, pack, drop, near, note, sets, turn, tagOf };
+  return { take, pack, drop, near, note, sets, turn, tagOf, entries, open };
 })();
 if (typeof module !== 'undefined') module.exports = Gov;
