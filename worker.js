@@ -7,7 +7,7 @@ const Engine = (() => {
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm?v=27' : 'dongne.wasm?v=27');
+    const r = await get(live ? 'dongne-live.wasm?v=28' : 'dongne.wasm?v=28');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));
@@ -82,7 +82,7 @@ const Engine = (() => {
     }
     const cells = json(call('gov_cells', o));
     if (typeof Gov !== 'undefined') for (const t of await Gov.near(cells, get)) call('gov_tile', t);
-    for (const d of ['tree', 'base', 'reg', 'sky', 'spot', 'dem']) for (const t of await near(d, cells)) call('gov_tile', t);
+    for (const d of ['tree', 'base', 'reg', 'sky', 'spot', 'dem', 'season', 'mark']) for (const t of await near(d, cells)) call('gov_tile', t);
     say('건물 세우고 간판 다는 중', .5);
     const info = json(call('build', o));
     const buf = [0, 1, 2, 3, 4, 5].map(k => call('buffer', undefined, k).buffer);

@@ -24,9 +24,7 @@ const nap = ms => new Promise(f => setTimeout(f, ms));
 
 // ---- 내보내도 되는 파일. 여기에 없는 이름은 무엇이든 "없음"으로 답한다.
 const TOP = { 'index.html': 'text/html; charset=utf-8', 'app.js': 0, 'atlas.js': 0, 'gov.js': 0, 'map.js': 0, 'packs.js': 0, 'viewer.js': 0, 'where.js': 0, 'worker.js': 0, 'dongne.wasm': 'application/wasm', 'dongne-live.wasm': 'application/wasm', 'index.json': 1, 'map.json': 1, 'where.json': 1 };
-// 조각 폴더는 번호표(index.json)가 있는 것을 알아서 찾는다. 그 안에서도 숫자 이름의 조각만 나간다.
-const DIRS = ['tiles', ...fs.readdirSync(ROOT, { withFileTypes: true }).filter(d => d.isDirectory() && /^[a-z]+$/.test(d.name) && d.name !== 'tiles' && fs.existsSync(path.join(ROOT, d.name, 'index.json'))).map(d => d.name)];
-const PIECE = /^\/([a-z]+)\/(index\.json|\d{1,5}_\d{1,5}(?:\.[a-z0-9]{1,12})?\.bin)$/;
+const DIRS = ['gov', 'base', 'tree', 'reg', 'sky', 'spot', 'tiles'], PIECE = /^\/([a-z]+)\/(index\.json|\d{1,5}_\d{1,5}(?:\.[a-z0-9]{1,12})?\.bin)$/;
 function find(p) {
   if (p === '/') p = '/index.html';
   const m = PIECE.exec(p), top = p.slice(1); let f, type;

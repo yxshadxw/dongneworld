@@ -98,7 +98,7 @@ let spoke = false, inline = false;
 const setup = () => ({ t: 'init', base: new URL('.', document.baseURI).href, step: map.d.step, bbox: map.d.bbox, live });
 // 일꾼을 따로 띄울 수 없는 화면에서는 같은 엔진을 이 화면에서 바로 돌린다.
 async function here(m) {
-  for (const [have, src] of [[() => typeof Where, 'where.js?v=21'], [() => typeof Gov, 'gov.js?v=21'], [() => typeof Engine, 'worker.js?v=27']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
+  for (const [have, src] of [[() => typeof Where, 'where.js?v=21'], [() => typeof Gov, 'gov.js?v=21'], [() => typeof Engine, 'worker.js?v=28']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
   Engine.init(setup());
   if (m.t === 'zip') return { z: Engine.zip(m.name, m.kind) };
   if (m.t === 'gov') return { r: await Engine.gov(m, said) };
@@ -106,7 +106,7 @@ async function here(m) {
 }
 const said = (s, p) => { const g = !$('gov').hidden; $(g ? 'gs' : 'ws').textContent = s; $(g ? 'gbar' : 'lane').firstElementChild.style.width = Math.round(p * 100) + '%'; };
 function talk() {
-  worker = new Worker('worker.js?v=27');
+  worker = new Worker('worker.js?v=28');
   worker.onmessage = ({ data: m }) => {
     spoke = true;
     if (m.t === 'say') said(m.s, m.p);
@@ -259,7 +259,7 @@ $('togov').onclick = openGov; $('gx').onclick = close;
 // 자료를 미리 시험해 볼 때만 쓰는 칸. 보통은 사이트에 담긴 자료를 알아서 쓴다.
 if (location.hash === '#file') $('togov').hidden = false;
 // 이 저장소에 담긴 자료만 출처에 적는다. 지형의 긴 문장은 코페르니쿠스가 정한 문구 그대로이다.
-for (const [d, t] of [['gov', '국토교통부 GIS건물통합정보, 건축물대장'], ['base', '국토지리정보원 국가기본도'], ['spot', '소상공인시장진흥공단, 산림청, 행정안전부, 교육부'], ['tree', 'Meta, World Resources Institute (CHMv2)'], ['sky', 'Contains modified Copernicus Sentinel data 2026'], ['dem', 'produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.']]) {
+for (const [d, t] of [['gov', '국토교통부 GIS건물통합정보, 건축물대장'], ['base', '국토지리정보원 국가기본도'], ['spot', '소상공인시장진흥공단, 산림청, 행정안전부, 교육부'], ['tree', 'Meta, World Resources Institute (CHMv2)'], ['sky', 'Contains modified Copernicus Sentinel data 2025-2026'], ['mark', '지방자치단체와 경찰청의 전국어린이보호구역·무인교통단속카메라·도시공원정보·주차장정보표준데이터, 소상공인시장진흥공단 전국전통시장표준데이터'], ['dem', 'produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.']]) {
   const li = document.createElement('li'); li.textContent = t; li.hidden = true; $('from').querySelector('ul').append(li);
   fetch(`${d}/index.json`, { method: 'HEAD' }).then((r) => { li.hidden = !r.ok; }, () => {});
 }

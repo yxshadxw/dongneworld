@@ -2,6 +2,7 @@
 // 동네월드가 쓰는 작은 조각(spot/)으로 바꾼다. 지도 도형은 다루지 않는다.
 //
 //   node tools/spots.mjs "<받은 파일이 든 폴더>"
+//   node tools/spots.mjs --공공 "<받은 파일이 든 폴더>"    어린이보호구역, 단속카메라, 공원, 전통시장, 주차장을 mark/에 담는다
 //
 // 원본은 읽기만 한다. 설치할 것은 없다. 어느 파일이 무엇인지는 이름이 아니라 첫 줄(칸 이름)로 안다.
 import fs from 'node:fs';
@@ -10,7 +11,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { csv, entries, korea, num, own, place, stop, swap, weigh } from './read.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, process.env.DONGNE_SPOT || 'spot'), gov = path.join(root, 'gov');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), more = process.argv.includes('--공공'), out = path.join(root, process.env.DONGNE_SPOT || (more ? 'mark' : 'spot')), gov = path.join(root, 'gov');
 const CELL = .05, UNIT = 5e-6; // 한 눈금은 약 0.5m
 const clean = t => (t || '').replace(/[\t\n\r;|]/g, ' ').replace(/\s+/g, ' ').trim();
 const int = t => { const v = parseFloat((t || '').replace(/,/g, '')); return Number.isFinite(v) ? v : 0; };
@@ -40,7 +41,32 @@ const KINDS = {
     const o = home(a), q = [Math.round((b[0] - o[0] * CELL) / UNIT), Math.round((b[1] - o[1] * CELL) / UNIT)];
     put(a, 'G', [...q, n.slice(0, 30), ...['교량연장', '교량폭', '교량보도폭', '교량높이', '차로수', '상부구조형식', '교량준공연도', '도로노선명', '시설물종별등급구분'].map(k => clean(c[h(k)]).slice(0, 30))].join('\t'), ''); return 1;
   } },
+  보호구역: { more: true, need: ['시설종류', '대상시설명', '보호구역도로폭', '위도', '경도'], read(c, h, put) {
+    const p = spot(4326, c[h('경도')], c[h('위도')]); if (/^N/i.test(c[h('어린이보호구역지정여부')] || '')) return 0; if (!p) return -1;
+    put(p, 'Z', [clean(c[h('시설종류')]).slice(0, 12), clean(c[h('대상시설명')]).slice(0, 24), clean(c[h('보호구역도로폭')]).slice(0, 12)].join('\t'), ''); return 1;
+  } },
+  단속카메라: { more: true, need: ['무인교통단속카메라관리번호', '단속구분', '위도', '경도'], read(c, h, put) {
+    const p = spot(4326, c[h('경도')], c[h('위도')]); if (!p) return -1;
+    // 제한 속도가 없는 것은 주정차 단속처럼 길가의 CCTV다. 길 위로 팔을 뻗은 것만 담는다.
+    const limit = int(c[h('제한속도')]); if (limit < 20) return 0;
+    put(p, 'E', ['', limit, clean(c[h('설치장소')]).slice(0, 40)].join('\t'), ''); return 1;
+  } },
+  공원: { more: true, need: ['공원명', '공원구분', '공원면적', '위도', '경도'], read(c, h, put) {
+    const p = spot(4326, c[h('경도')], c[h('위도')]), n = clean(c[h('공원명')]); if (!n) return 0; if (!p) return -1;
+    const all = [/운동시설/, /유희시설/, /편익시설/, /교양시설/, /기타시설/].map(k => c[h(k)] || '').join('+');
+    put(p, 'K', [n.slice(0, 24), clean(c[h('공원구분')]).slice(0, 12), KIT.filter(([, r]) => r.test(all)).map(([k]) => k).join(' ')].join('\t'), ''); return 1;
+  } },
+  전통시장: { more: true, need: ['시장명', '시장유형', '점포수', '위도', '경도'], read(c, h, put) {
+    const p = spot(4326, c[h('경도')], c[h('위도')]), n = clean(c[h('시장명')]); if (!n) return 0; if (!p) return -1;
+    put(p, 'M', [n.slice(0, 20), clean(c[h('시장유형')]).slice(0, 12), int(c[h('점포수')]) || '', (c[h('개설연도')] || '').slice(0, 4)].join('\t'), ''); return 1;
+  } },
+  주차장: { more: true, need: ['주차장명', '주차장구분', '주차장유형', '주차구획수', '위도', '경도'], read(c, h, put) {
+    const p = spot(4326, c[h('경도')], c[h('위도')]), n = clean(c[h('주차장명')]); if (!n) return 0; if (!p) return -1;
+    put(p, 'L', [n.slice(0, 24), clean(`${c[h('주차장구분')]} ${c[h('주차장유형')]}`).slice(0, 14), int(c[h('주차구획수')]) || '', clean(c[h('요금정보')]).slice(0, 8)].join('\t'), ''); return 1;
+  } },
 };
+// 공원 시설 칸에는 이름이 자유롭게 적혀 있다. 우리가 세울 수 있는 것만 가려 적는다.
+const KIT = [['놀이대', /조합놀이|놀이대|어린이놀이|놀이시설|놀이터/], ['그네', /그네(?!보호)/], ['미끄럼틀', /미끄럼/], ['시소', /시소/], ['흔들놀이', /흔들/], ['운동기구', /운동기구|체력단련|헬스|허리|지압|온몸/], ['철봉', /철봉/], ['정자', /정자|팔각|육각|사각/], ['파고라', /파고라|퍼골라/], ['벤치', /벤치|의자/], ['음수대', /음수/], ['시계탑', /시계/]];
 const home = p => [Math.floor(p[0] / CELL), Math.floor(p[1] / CELL)];
 let land; // 건물이 하나라도 있는 칸. 바다나 북쪽에 찍힌 점은 잘못 적힌 좌표다.
 const onLand = p => korea(p) && land.has(home(p).join('_'));
@@ -57,11 +83,11 @@ async function kindOf(file, e) {
   try { await csv(file, e, c => { first = c; throw enough; }); } catch (x) { if (x !== enough) throw x; }
   if (!first) return null; const h = head(first);
   // 방지턱은 칸 이름에 "과속방지턱"이 들어 있다.
-  return Object.keys(KINDS).find(k => KINDS[k].need.every(n => h(n) >= 0)) || null;
+  return Object.keys(KINDS).find(k => !!KINDS[k].more === more && KINDS[k].need.every(n => h(n) >= 0)) || null;
 }
 
 async function main() {
-  const dir = process.argv[2]; if (!dir) stop('받은 파일이 든 폴더의 경로를 적어 주세요.'); if (!fs.existsSync(dir)) stop(`"${dir}"가 없어요.`);
+  const dir = process.argv.slice(2).find(v => !v.startsWith('--')); if (!dir) stop('받은 파일이 든 폴더의 경로를 적어 주세요.'); if (!fs.existsSync(dir)) stop(`"${dir}"가 없어요.`);
   if (!fs.existsSync(gov)) stop('gov 폴더가 없어요. 저장소 폴더에서 돌려 주세요.');
   land = new Set(fs.readdirSync(gov).filter(f => /^\d+_\d+\.\w+\.bin$/.test(f)).map(f => f.split('.')[0]));
   const t0 = Date.now(), found = {}, bad = [];
@@ -75,8 +101,8 @@ async function main() {
   // 같은 것을 두 번 받았으면 새것 하나만. 한 zip에 여러 벌이 든 것(가게는 시·도마다 하나)은 모두 쓴다.
   for (const k of Object.keys(found)) { const last = found[k].reduce((a, b) => b.at > a.at ? b : a).f; found[k] = found[k].filter(v => v.f === last); }
   if (bad.length) console.log('읽지 못한 파일:\n  ' + bad.join('\n  '));
-  const none = Object.keys(KINDS).filter(k => !found[k]);
-  if (none.length === Object.keys(KINDS).length) stop('읽을 수 있는 파일이 하나도 없어요.');
+  const mine = Object.keys(KINDS).filter(k => !!KINDS[k].more === more), none = mine.filter(k => !found[k]);
+  if (none.length === mine.length) stop('읽을 수 있는 파일이 하나도 없어요.');
 
   const cells = new Map(), sums = {};
   for (const [k, v] of Object.entries(KINDS)) {
@@ -119,7 +145,7 @@ async function main() {
   }
   fs.writeFileSync(path.join(tmp, 'index.json'), JSON.stringify({ date, sums, cells: [...cells.keys()].sort() }));
   swap(tmp, out);
-  const all = Object.values(per).reduce((a, b) => a + b, 0), KO = { P: '가게', T: '가로수', H: '방지턱', B: '정류장', G: '교량' };
+  const all = Object.values(per).reduce((a, b) => a + b, 0), KO = { P: '가게', T: '가로수', H: '방지턱', B: '정류장', G: '교량', Z: '보호구역', E: '단속카메라', K: '공원', M: '전통시장', L: '주차장' };
   console.log(`몫: ${Object.entries(per).map(([k, v]) => `${KO[k]} ${(v / all * 100).toFixed(0)}%`).join(', ')}`);
   console.log(`다 담았어요: 조각 ${num(cells.size)}개, ${(size / 1e6).toFixed(1)}MB, 사이트 전체 ${weigh(root).toFixed(0)}MB, ${((Date.now() - t0) / 1000).toFixed(0)}초`);
   if (weigh(root) > 950) console.log('주의: 사이트 전체가 950MB를 넘어요. 올리지 말고 이 글을 알려 주세요.');
