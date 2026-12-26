@@ -1,5 +1,5 @@
 // 엔진 일꾼: 지도 조각을 받아 Rust(WASM)로 월드를 짓는다. 화면은 건드리지 않는다.
-if (typeof importScripts === 'function') importScripts('packs.js?v=15', 'gov.js?v=15');
+if (typeof importScripts === 'function') importScripts('packs.js?v=16', 'gov.js?v=16');
 else if (typeof require === 'function') { globalThis.pack = require('./packs.js').pack; globalThis.Gov = require('./gov.js'); }
 const Engine = (() => {
   let ex, isLive, step, box, base = '', canLive = false;
@@ -7,7 +7,7 @@ const Engine = (() => {
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm?v=15' : 'dongne.wasm?v=15');
+    const r = await get(live ? 'dongne-live.wasm?v=16' : 'dongne.wasm?v=16');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));
@@ -80,7 +80,7 @@ const Engine = (() => {
     }
     const cells = json(call('gov_cells', o));
     if (typeof Gov !== 'undefined') for (const t of await Gov.near(cells, get)) call('gov_tile', t);
-    for (const d of ['tree', 'base']) for (const t of await near(d, cells)) call('gov_tile', t);
+    for (const d of ['tree', 'base', 'reg']) for (const t of await near(d, cells)) call('gov_tile', t);
     say('건물 세우고 간판 다는 중', .5);
     const info = json(call('build', o));
     const buf = [0, 1, 2, 3, 4, 5].map(k => call('buffer', undefined, k).buffer);
