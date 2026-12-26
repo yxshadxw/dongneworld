@@ -1,5 +1,7 @@
-// 건축물대장(건축HUB 대용량 데이터의 표제부와 총괄표제부)에서 아파트 단지와 학교만 골라
-// 동네월드가 읽는 작은 조각(reg/)으로 바꾼다. 지도 모양은 들어 있지 않은 표 자료다.
+// 건축물대장(건축HUB 대용량 데이터의 표제부와 총괄표제부)에서 아파트 단지와 학교, 그리고 지번마다의
+// 지붕 종류(기와, 슬레이트, 판넬 따위)를 골라 동네월드가 읽는 작은 조각(reg/)으로 바꾼다.
+// 교육부의 학교 건물 외벽 현황(CSV)이 같은 폴더에 있으면 벽돌로 지은 학교인지도 적는다.
+// 지도 모양은 들어 있지 않은 표 자료다.
 //
 //   node tools/register.mjs "<받은 파일이 든 폴더>"
 //
@@ -8,54 +10,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { csv, entries, lines, num, stop, swap, weigh } from './read.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, process.env.DONGNE_REG || 'reg'), gov = path.join(root, 'gov');
-const num = n => n.toLocaleString(), stop = t => { console.error('멈춤: ' + t); process.exit(1); };
 
-// ------------------------------------------------------------ zip 속 글자 파일을 흘려 읽기 (4GB가 넘어도 된다)
-function entries(file) {
-  const fd = fs.openSync(file, 'r'), size = fs.fstatSync(fd).size, at = (p, n) => { const b = Buffer.alloc(Math.min(n, size - p)); fs.readSync(fd, b, 0, b.length, p); return b; };
-  const from = Math.max(0, size - 70000), tail = at(from, 70000), e = tail.lastIndexOf('PK\x05\x06', undefined, 'latin1');
-  if (e < 0) { fs.closeSync(fd); return null; }
-  let n = tail.readUInt16LE(e + 10), len = tail.readUInt32LE(e + 12), pos = tail.readUInt32LE(e + 16);
-  const l = tail.lastIndexOf('PK\x06\x07', undefined, 'latin1');
-  if (l >= 0 && (pos === 0xffffffff || n === 0xffff || len === 0xffffffff)) { const z = at(Number(tail.readBigUInt64LE(l + 8)), 56); n = Number(z.readBigUInt64LE(32)); len = Number(z.readBigUInt64LE(40)); pos = Number(z.readBigUInt64LE(48)); }
-  const dir = at(pos, len), list = [];
-  for (let p = 0, i = 0; i < n; i++) {
-    const a = dir.readUInt16LE(p + 28), b = dir.readUInt16LE(p + 30), c = dir.readUInt16LE(p + 32), full = dir.readUInt32LE(p + 24);
-    let packed = dir.readUInt32LE(p + 20), off = dir.readUInt32LE(p + 42);
-    for (let x = p + 46 + a, end = x + b; x + 4 <= end; x += 4 + dir.readUInt16LE(x + 2)) if (dir.readUInt16LE(x) === 1) {
-      let y = x + 4; if (full === 0xffffffff) y += 8;
-      if (packed === 0xffffffff) { packed = Number(dir.readBigUInt64LE(y)); y += 8; }
-      if (off === 0xffffffff) off = Number(dir.readBigUInt64LE(y));
-    }
-    const h = at(off, 30), start = off + 30 + h.readUInt16LE(26) + h.readUInt16LE(28);
-    if (start + packed > size) stop(`${path.basename(file)}가 덜 받아졌어요. 다시 받아 주세요.`);
-    if (packed) list.push({ start, packed, method: dir.readUInt16LE(p + 10) });
-    p += 46 + a + b + c;
-  }
-  fs.closeSync(fd);
-  return list;
-}
-async function* bytes(file) {
-  const list = entries(file);
-  if (!list) { yield* fs.createReadStream(file, { highWaterMark: 1 << 20 }); return; }
-  for (const e of list) {
-    const s = fs.createReadStream(file, { start: e.start, end: e.start + e.packed - 1, highWaterMark: 1 << 20 });
-    if (e.method === 0) yield* s; else if (e.method === 8) yield* s.pipe(zlib.createInflateRaw({ chunkSize: 1 << 20 })); else stop('모르는 압축 방식이에요.');
-  }
-}
-/** 줄마다 부른다. 칸은 |로 나뉜다. */
+/** 줄마다 부른다. 칸은 |로 나뉜다. zip이면 속의 것을 차례로 읽는다. */
 async function rows(file, each) {
-  let rest = Buffer.alloc(0), dec = null, n = 0;
-  for await (const c of bytes(file)) {
-    const b = rest.length ? Buffer.concat([rest, c]) : c, end = b.lastIndexOf(10);
-    if (end < 0) { rest = b; continue; }
-    const head = b.subarray(0, end); rest = Buffer.from(b.subarray(end + 1));
-    if (!dec) { try { new TextDecoder('utf-8', { fatal: true }).decode(head); dec = new TextDecoder(); } catch { dec = new TextDecoder('euc-kr'); } }
-    for (const l of dec.decode(head).split('\n')) if (l) { each(l.replace(/\r$/, '').split('|').map(t => t.trim().replace(/^"|"$/g, '')), n++); }
-  }
-  if (rest.length) each((dec || new TextDecoder()).decode(rest).replace(/\r$/, '').split('|').map(t => t.trim().replace(/^"|"$/g, '')), n++);
+  let n = 0;
+  for (const e of entries(file) || [null]) n += await lines(file, e, l => each(l.split('|').map(t => t.trim().replace(/^"|"$/g, ''))));
   return n;
 }
 
@@ -69,6 +31,15 @@ async function kind(file) {
   return n && t > Math.min(n, 500) * .9 ? '표제부' : n && s > Math.min(n, 500) * .9 ? '총괄표제부' : null;
 }
 
+/** 지붕 글과 부호에서 종류 하나. 평평한 콘크리트 지붕은 적지 않는다. */
+function roofOf(code, t) {
+  if (/초가|볏짚/.test(t)) return '초'; if (/기와/.test(t)) return '기'; if (/슬레[이]?트|스레[이]?트|슬래이트/.test(t)) return '슬';
+  if (/[슁싱]글/.test(t)) return '슁'; if (/판넬|패널|판낼|강판|징크|함석|철판|아연|금속|칼라/.test(t)) return '판';
+  return /슬[라래]브|콘크리트|평/.test(t) ? '' : code === '20' ? '기' : code === '30' ? '슬' : '';
+}
+/** 이름 앞의 시·도를 한 글자로. 2019년 자료의 옛 이름과도 맞는다. */
+const sido = t => ({ 서울: '서', 부산: '부', 대구: '대', 인천: '인', 광주: '전', 대전: '전대', 울산: '울', 세종: '세', 경기: '경', 강원: '강', 충북: '충북', 충남: '충남', 전북: '전북', 전남: '전', 경북: '경북', 경남: '경남', 제주: '제' })[t.replace(/^(충청|전라|경상)(북|남)도/, (_, a, b) => a[0] + b).slice(0, 2)] || '';
+
 async function main() {
   const dir = process.argv[2]; if (!dir) stop('받은 파일이 든 폴더의 경로를 적어 주세요.'); if (!fs.existsSync(dir)) stop(`"${dir}"가 없어요.`);
   if (!fs.existsSync(gov)) stop('gov 폴더가 없어요. 저장소 폴더에서 돌려 주세요.');
@@ -81,17 +52,36 @@ async function main() {
   }
   for (const k of ['표제부', '총괄표제부']) { if (!files[k]) stop(`건축물대장 ${k} 파일이 없어요.`); console.log(`${k}: ${path.basename(files[k])}`); }
 
-  const lots = new Map(), key = (g, d, s, m, n) => `${g}${d}${s}${m.padStart(4, '0')}${n.padStart(4, '0')}`, clean = t => t.replace(/[\t\n;]/g, ' ').replace(/\s+/g, ' ').trim();
+  // 학교 외벽: 학교마다 치장벽돌 외벽이 있는 건물의 몫
+  const walls = new Map(), plain = t => t.replace(/\s|\(.*?\)/g, '');
+  for (const f of fs.statSync(dir).isFile() ? [] : fs.readdirSync(dir).filter(f => /\.(csv|zip)$/i.test(f) && /외벽|학교/.test(f.normalize('NFC'))).map(f => path.join(dir, f))) for (const e of (entries(f) || [null]).filter(e => !e || /\.csv$/i.test(e.name))) {
+    let h = null;
+    await csv(f, e, c => {
+      if (!h) { const v = c.map(t => t.replace(/\s/g, '')); h = { edu: v.indexOf('시도교육청'), name: v.indexOf('학교명'), area: v.indexOf('연면적'), brick: v.findIndex(t => /치장벽돌/.test(t)) }; return; }
+      if (h.name < 0 || h.brick < 0 || h.edu < 0) return;
+      const k = sido(c[h.edu] || '') + plain(c[h.name] || ''), a = Math.max(1, +(c[h.area] || '').replace(/,/g, '') || 1), on = +(c[h.brick] || '').replace(/,/g, '') > 0 || /^[YO유]/i.test(c[h.brick] || '');
+      const w = walls.get(k) || [0, 0]; w[0] += a; if (on) w[1] += a; walls.set(k, w);
+    });
+  }
+  console.log(walls.size ? `학교 외벽: ${num(walls.size)}곳` : '학교 외벽: 파일이 없어 건너뜀');
+
+  const roofs = new Map(), lots = new Map(), townOf = t => t.replace(/\s+(산\s*)?\d+(-\d+)?\s*(번지.*)?$/, '').trim(), key = (g, d, s, m, n) => `${g}${d}${s}${m.padStart(4, '0')}${n.padStart(4, '0')}`, clean = t => t.replace(/[\t\n;]/g, ' ').replace(/\s+/g, ' ').trim();
   const round = (t, k) => { const v = +t; return v > 0 ? String(Math.round(v * k) / k) : '0'; };
-  let all = 0, newest = '';
+  let all = 0;
   await rows(files['표제부'], c => {
     if (!isTitle(c)) return; all++;
+    const top = c[23] === '0' && +c[11] ? roofOf(c[37], c[38]) : '';
+    if (c[23] === '0' && +c[11]) {
+      // 한 지번에 지붕이 다른 주건물이 여럿이면 어느 것인지 알 수 없어 뺀다.
+      const t = townOf(c[5]); let m = roofs.get(t); if (!m) roofs.set(t, m = new Map());
+      const l = (c[10] === '1' ? 1e10 : 0) + +c[11] * 1e5 + +c[12], was = m.get(l); m.set(l, was === undefined || was === top ? top : '');
+    }
     const apt = c[34].startsWith('02'), school = c[34].startsWith('10') && /학교|유치원/.test(c[7] + c[22] + c[36]), floors = +c[43] || 0;
     if (c[23] !== '0' || !(apt && floors >= 5 || school)) return;
     const k = key(c[8], c[9], c[10], c[11], c[12]) + (school ? 'S' : 'A'); let e = lots.get(k);
     if (!e) lots.set(k, e = { place: c[5], name: '', site: 0, road: '', lot: `${c[10] === '1' ? '산 ' : ''}${+c[11]}${+c[12] ? '-' + +c[12] : ''}`, d: [] });
     if (c[7].length > e.name.length) e.name = c[7]; if (!e.road && c[6]) e.road = c[6];
-    e.site = Math.max(e.site, +c[25] || 0); if (c[76] === undefined && c[74] > newest) newest = c[74];
+    e.site = Math.max(e.site, +c[25] || 0);
     if (e.d.length < 400) e.d.push([clean(c[22]).replace(/\//g, '·').slice(0, 20), round(c[26], 1), String(floors), round(c[42], 100)].join('/'));
   });
   if (all < 1000 && !process.env.DONGNE_SMALL) stop(`표제부가 ${num(all)}줄뿐이에요.`);
@@ -106,13 +96,20 @@ async function main() {
   if (seen && good < seen * .7) stop(`총괄표제부의 칸 순서가 예상과 달라요 (맞는 줄 ${num(good)}/${num(seen)}).`);
 
   // 법정동마다 모으고, gov 조각의 글자표에서 그 법정동이 나오는 칸을 찾는다.
-  const towns = new Map(); let named = 0, dongs = 0;
+  const towns = new Map(); let named = 0, dongs = 0, known = 0;
+  const brick = (k, town, name) => { if (!k.endsWith('S') || !walls.size) return []; const w = walls.get(sido(town) + plain(name)); if (!w) return []; known++; return [w[1] > w[0] / 2 ? '벽돌' : '아님']; };
   for (const [k, e] of lots) {
     if (!e.name) e.name = e.d.length === 1 && k.endsWith('S') ? e.d[0].split('/')[0] : '';
     if (!e.name) continue; named++; dongs += e.d.length;
-    const town = e.place.replace(/\s+(산\s*)?\d+(-\d+)?\s*(번지.*)?$/, '').trim(), road = clean(e.road.replace(/\(.*$/, '')).split(' ').slice(-2).join(' ');
+    const town = townOf(e.place), road = clean(e.road.replace(/\(.*$/, '')).split(' ').slice(-2).join(' ');
     if (!towns.has(town)) towns.set(town, []);
-    towns.get(town).push([town, e.lot, clean(e.name), String(Math.round(e.site)), road, k.at(-1), e.d.join(';')].join('\t'));
+    towns.get(town).push([town, e.lot, clean(e.name), String(Math.round(e.site)), road, k.at(-1), e.d.join(';'), ...brick(k, town, e.name)].join('\t'));
+  }
+  const kinds = {};
+  for (const [town, m] of roofs) {
+    const by = new Map(); for (const [l, r] of m) if (r) { if (!by.has(r)) by.set(r, []); by.get(r).push(l); kinds[r] = (kinds[r] || 0) + 1; }
+const say = l => `${l >= 1e10 ? '산' : ''}${Math.floor(l % 1e10 / 1e5)}${l % 1e5 ? '-' + l % 1e5 : ''}`;
+    for (const [r, l] of by) { if (!towns.has(town)) towns.set(town, []); towns.get(town).push([town, 'R', r, l.sort((a, b) => a - b).map(say).join(',')].join('\t')); }
   }
   const month = process.env.DONGNE_MONTH || (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1));
   const tmp = out + '-새것'; fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
@@ -125,13 +122,12 @@ async function main() {
   const left = [...towns].filter(([t]) => !placed.has(t));
   if (!cells.length) stop('법정동을 gov 조각에서 하나도 찾지 못했어요.');
   fs.writeFileSync(path.join(tmp, 'index.json'), JSON.stringify({ date: month, estates: named, cells: cells.sort() }));
-  // 앞서 만든 reg는 다 만든 뒤에만 바꾼다. 이 도구가 만든 폴더인지 보고 지운다.
-  if (fs.existsSync(out)) { if (!fs.readdirSync(out).every(f => f === 'index.json' || /^-?\d+_-?\d+\.bin$/.test(f))) stop(`${out}에 모르는 파일이 있어 바꾸지 않았어요. 새것은 ${tmp}에 있어요.`); fs.rmSync(out, { recursive: true }); }
-  fs.renameSync(tmp, out);
+  swap(tmp, out);
   console.log(`표제부 ${num(all)}줄, 총괄표제부 ${num(total)}줄 (건폐율이 맞는 줄 ${num(good)}/${num(seen)})`);
   console.log(`담은 단지와 학교 ${num(named)}곳, 동 ${num(dongs)}개, 이름이 없어 뺀 곳 ${num(lots.size - named)}`);
-  console.log(`법정동 ${num(placed.size)}/${num(towns.size)}곳을 칸에 놓음${left.length ? ` (못 놓은 단지 ${num(left.reduce((n, t) => n + t[1].length, 0))}곳, 예: ${left.slice(0, 3).map(t => t[0]).join(', ')})` : ''}`);
-  console.log(`다 담았어요: 조각 ${num(cells.length)}개, ${(size / 1e6).toFixed(1)}MB, ${((Date.now() - t0) / 1000).toFixed(0)}초`);
+  console.log(`지번마다의 지붕: ${Object.entries(kinds).map(([k, v]) => `${({ 기: '기와', 슬: '슬레이트', 판: '판넬', 슁: '슁글', 초: '초가' })[k]} ${num(v)}`).join(', ') || '없음'}${walls.size ? `, 외벽을 아는 학교 ${num(known)}곳` : ''}`);
+  console.log(`법정동 ${num(placed.size)}/${num(towns.size)}곳을 칸에 놓음${left.length ? ` (못 놓은 곳 예: ${left.slice(0, 3).map(t => t[0]).join(', ')})` : ''}`);
+  console.log(`다 담았어요: 조각 ${num(cells.length)}개, ${(size / 1e6).toFixed(1)}MB, 사이트 전체 ${weigh(root).toFixed(0)}MB, ${((Date.now() - t0) / 1000).toFixed(0)}초`);
 }
 /** gov 조각 머리의 글자표. */
 function texts(b) {
