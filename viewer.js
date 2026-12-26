@@ -183,7 +183,7 @@ class Viewer {
     const g = this.gl, p = this.prog[name], u = p.u; g.useProgram(p.p);
     for (let i = 0; i < 8; i++) { g.disableVertexAttribArray(i); this.inst.vertexAttribDivisorANGLE(i, 0); }
     if (u.uVP) g.uniformMatrix4fv(u.uVP, false, vp);
-    if (u.uEye) g.uniform3fv(u.uEye, this.eye); if (u.uSun) g.uniform3fv(u.uSun, this.sun); if (u.uNight) g.uniform1f(u.uNight, this.night); if (u.uFogD) g.uniform1f(u.uFogD, this.cam.mode === 'walk' ? 900 : 2600);
+    if (u.uEye) g.uniform3fv(u.uEye, this.eye); if (u.uSun) g.uniform3fv(u.uSun, this.sun); if (u.uNight) g.uniform1f(u.uNight, this.night); if (u.uFogD) g.uniform1f(u.uFogD, this.cam.mode === 'walk' ? 900 : Math.max(2600, this.cam.dist * 4));
     if (u.uSVP) g.uniformMatrix4fv(u.uSVP, false, this.svp);
     if (u.uShadow) { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.st); g.uniform1i(u.uShadow, 0); g.uniform2f(u.uSTex, 1 / this.shadowSize, 1 / this.shadowSize); }
     return p;
