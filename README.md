@@ -37,4 +37,14 @@ node tools/basemap.mjs "<국가기본도 zip이 든 폴더>"
 
 파일이 잘렸거나 다른 자료면 까닭을 말하고 멈추며, 이미 담긴 자료는 건드리지 않습니다.
 
+## PC에서 지도 조각 내보내기 (임시)
+
+`where.json`의 `home`에 주소가 있으면 `gov/`와 `base/`의 조각을 그 서버에서 먼저 받고, 서버가 꺼졌거나 파일이 없으면 이 저장소의 것을 씁니다. 비어 있으면 늘 이 저장소의 것을 씁니다.
+
+```
+node tools/pc-serve.mjs on      # 켜기. 창을 닫으면 꺼집니다
+node tools/pc-serve.mjs check   # 조각만 나가는지 보기
+node tools/pc-serve.mjs off     # 다른 창에서 끄기
+```
+
 마인크래프트는 Mojang의 상표이며, 이 사이트는 Mojang이나 Microsoft와 관련이 없습니다.

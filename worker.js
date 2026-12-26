@@ -1,18 +1,20 @@
 // 엔진 일꾼: 지도 조각을 받아 Rust(WASM)로 월드를 짓는다. 화면은 건드리지 않는다.
-if (typeof importScripts === 'function') importScripts('packs.js?v=20', 'gov.js?v=20');
-else if (typeof require === 'function') { globalThis.pack = require('./packs.js').pack; globalThis.Gov = require('./gov.js'); }
+if (typeof importScripts === 'function') importScripts('where.js?v=21', 'packs.js?v=21', 'gov.js?v=21');
+else if (typeof require === 'function') { globalThis.Where = require('./where.js'); globalThis.pack = require('./packs.js').pack; globalThis.Gov = require('./gov.js'); }
 const Engine = (() => {
   let ex, isLive, step, box, base = '', canLive = false;
   const enc = new TextEncoder(), dec = new TextDecoder();
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm?v=20' : 'dongne.wasm?v=20');
+    const r = await get(live ? 'dongne-live.wasm?v=21' : 'dongne.wasm?v=21');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));
   }
   async function get(path) {
+    const near = await Where.get(base, path);
+    if (near) return near;
     const r = await fetch(/^https:/.test(path) ? path : base + path);
     if (!r.ok) throw new Error(`${path} 을(를) 받지 못했어요 (${r.status})`);
     return new Uint8Array(await r.arrayBuffer());
