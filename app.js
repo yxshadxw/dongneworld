@@ -142,8 +142,8 @@ function show(r) {
   $('where').children[1].textContent = `건물 ${made.buildings}채, 간판 ${made.signs}개` + (made.gov ? `, 국토부 자료로 보완 ${made.gov.added + made.gov.better}채` : '');
   const guess = made.invented > 0 && made.filled || [];
   $('est').hidden = !guess.length; $('see').classList.toggle('est', guess.length > 0); $('est').open = false;
-  $('est').children[0].textContent = `이 중 ${made.invented}채는 지도에 없어 추정`;
-  $('est').children[1].lastElementChild.replaceChildren(...guess.map(f => Object.assign(document.createElement('li'), { textContent: `${f.name} ${f.count}채${f.real ? ' (층수와 높이는 건축물대장)' : ''}` })));
+  $('est').children[0].textContent = `네모 안 ${made.invented}채는 지도에 없어 추정`;
+  $('est').children[1].lastElementChild.replaceChildren(...guess.map(f => Object.assign(document.createElement('li'), { textContent: `${f.name} 모두 ${f.count}채${f.real ? ' (층수와 높이는 건축물대장)' : ''}` })));
   $('name').value = st.name || '우리 동네';
   if (!viewer) {
     const gl = $('gl').getContext('webgl', { antialias: true, powerPreference: 'high-performance' });
