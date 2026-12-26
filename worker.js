@@ -7,7 +7,7 @@ const Engine = (() => {
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm?v=21' : 'dongne.wasm?v=21');
+    const r = await get(live ? 'dongne-live.wasm?v=23' : 'dongne.wasm?v=23');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));
