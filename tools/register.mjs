@@ -31,10 +31,10 @@ async function kind(file) {
   return n && t > Math.min(n, 500) * .9 ? '표제부' : n && s > Math.min(n, 500) * .9 ? '총괄표제부' : null;
 }
 
-/** 지붕 글과 부호에서 종류 하나. 평평한 콘크리트 지붕은 적지 않는다. */
+/** 지붕 부호와 글(기타지붕)에서 종류 하나. 평평한 콘크리트 지붕은 적지 않는다. */
 function roofOf(code, t) {
   if (/초가|볏짚/.test(t)) return '초'; if (/기와/.test(t)) return '기'; if (/슬레[이]?트|스레[이]?트|슬래이트/.test(t)) return '슬';
-  if (/[슁싱]글/.test(t)) return '슁'; if (/판넬|패널|판낼|강판|징크|함석|철판|아연|금속|칼라/.test(t)) return '판';
+  if (/[슁싱]글/.test(t)) return '슁'; if (/판넬|패널|판낼|강판|징크|함석|철판|아연|금속|칼라|메탈|리얼징크/.test(t)) return '판';
   return /슬[라래]브|콘크리트|평/.test(t) ? '' : code === '20' ? '기' : code === '30' ? '슬' : '';
 }
 /** 이름 앞의 시·도를 한 글자로. 2019년 자료의 옛 이름과도 맞는다. */
@@ -70,7 +70,7 @@ async function main() {
   let all = 0;
   await rows(files['표제부'], c => {
     if (!isTitle(c)) return; all++;
-    const top = c[23] === '0' && +c[11] ? roofOf(c[37], c[38]) : '';
+    const top = c[23] === '0' && +c[11] ? roofOf(c[37], c[39]) : '';
     if (c[23] === '0' && +c[11]) {
       // 한 지번에 지붕이 다른 주건물이 여럿이면 어느 것인지 알 수 없어 뺀다.
       const t = own(townOf(c[5])); let m = roofs.get(t); if (!m) roofs.set(t, m = new Map());
