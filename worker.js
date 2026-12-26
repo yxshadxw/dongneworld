@@ -7,7 +7,7 @@ const Engine = (() => {
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm?v=28' : 'dongne.wasm?v=28');
+    const r = await get(live ? 'dongne-live.wasm?v=29' : 'dongne.wasm?v=29');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));
@@ -42,6 +42,10 @@ const Engine = (() => {
   // 위성으로 잰 나무 조각. 없거나 못 받으면 나무만 어림해 심으면 되므로 멈추지 않는다.
   // 국가기본도의 길과 시설 조각(base)도 똑같이 받는다.
   const lists = {};
+  // 이름이 big으로 끝나는 폴더는 너무 커서 GitHub에는 올리지 않고 PC에서 열 때만 있다. 없으면 원래 조각만으로 만든다.
+  let pc;
+  const large = () => pc ||= /\.github\.io$/.test(globalThis.location?.hostname || '') ? Promise.resolve(false)
+    : fetch(base + 'alive', { signal: AbortSignal.timeout(4000) }).then(async r => r.ok && (await r.text()).trim() === 'dongne').catch(() => false);
   async function near(dir, cells) {
     const g = await (lists[dir] ||= get(dir + '/index.json').then(json, () => ({}))), out = [];
     await pool(cells.map(c => c.join('_')).filter(k => g.cells?.includes(k)), async k => { try { out.push(await get(`${dir}/${k}.bin?d=${g.date}`)); } catch {} });
@@ -82,7 +86,7 @@ const Engine = (() => {
     }
     const cells = json(call('gov_cells', o));
     if (typeof Gov !== 'undefined') for (const t of await Gov.near(cells, get)) call('gov_tile', t);
-    for (const d of ['tree', 'base', 'reg', 'sky', 'spot', 'dem', 'season', 'mark']) for (const t of await near(d, cells)) call('gov_tile', t);
+    for (const d of ['tree', 'base', 'reg', 'sky', 'spot', 'dem', 'season', 'mark', ...await large() ? ['woodbig'] : []]) for (const t of await near(d, cells)) call('gov_tile', t);
     say('건물 세우고 간판 다는 중', .5);
     const info = json(call('build', o));
     const buf = [0, 1, 2, 3, 4, 5].map(k => call('buffer', undefined, k).buffer);

@@ -131,7 +131,8 @@ export function swap(tmp, out) {
   fs.renameSync(tmp, out);
 }
 /** 사이트 전체 크기(MB). GitHub Pages는 1GB까지다. */
+// PC에만 두는 큰 폴더(이름이 big으로 끝남)는 사이트에 올라가지 않으니 세지 않는다.
 export function weigh(root) {
-  let n = 0; for (const f of fs.readdirSync(root, { withFileTypes: true })) { if (f.name === '.git' || f.name === 'node_modules') continue; const p = path.join(root, f.name); if (f.isDirectory()) for (const g of fs.readdirSync(p)) n += fs.statSync(path.join(p, g)).size; else n += fs.statSync(p).size; }
+  let n = 0; for (const f of fs.readdirSync(root, { withFileTypes: true })) { if (f.name === '.git' || f.name === 'node_modules' || /^[a-z]+big$/.test(f.name)) continue; const p = path.join(root, f.name); if (f.isDirectory()) for (const g of fs.readdirSync(p)) n += fs.statSync(path.join(p, g)).size; else n += fs.statSync(p).size; }
   return n / 1e6;
 }
