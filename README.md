@@ -37,14 +37,19 @@ node tools/basemap.mjs "<국가기본도 zip이 든 폴더>"
 
 파일이 잘렸거나 다른 자료면 까닭을 말하고 멈추며, 이미 담긴 자료는 건드리지 않습니다.
 
-## PC에서 지도 조각 내보내기 (임시)
+## 내 PC에서 사이트 열기
 
-`where.json`의 `home`에 주소가 있으면 `gov/`와 `base/`의 조각을 그 서버에서 먼저 받고, 서버가 꺼졌거나 파일이 없으면 이 저장소의 것을 씁니다. 비어 있으면 늘 이 저장소의 것을 씁니다.
+이 폴더의 사이트를 PC에서 그대로 열고, 나온 임시 주소로 휴대폰 같은 곳에서 들어올 수 있습니다. Node 20 이상과 [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)만 있으면 되고 계정은 필요 없습니다.
 
 ```
-node tools/pc-serve.mjs on      # 켜기. 창을 닫으면 꺼집니다
-node tools/pc-serve.mjs check   # 조각만 나가는지 보기
-node tools/pc-serve.mjs off     # 다른 창에서 끄기
+node tools/pc-serve.mjs on        # 켜기. 창을 닫으면 꺼지고, 켤 때마다 주소가 바뀝니다
+node tools/pc-serve.mjs address   # 지금 주소 보기
+node tools/pc-serve.mjs check     # 사이트 파일만 나가는지 보기
+node tools/pc-serve.mjs off       # 다른 창에서 끄기
 ```
+
+주소를 아는 사람은 누구나 열 수 있습니다. 사이트 파일 말고는 나가지 않습니다.
+
+`where.json`의 `home`에 다른 서버 주소를 적으면 `gov/`와 `base/`의 조각을 거기서 먼저 받고, 안 되면 이 저장소의 것을 씁니다. 비어 있으면 늘 이 저장소의 것을 씁니다.
 
 마인크래프트는 Mojang의 상표이며, 이 사이트는 Mojang이나 Microsoft와 관련이 없습니다.
