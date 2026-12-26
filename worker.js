@@ -1,5 +1,5 @@
 // 엔진 일꾼: 지도 조각을 받아 Rust(WASM)로 월드를 짓는다. 화면은 건드리지 않는다.
-if (typeof importScripts === 'function') importScripts('packs.js?v=12', 'gov.js?v=12');
+if (typeof importScripts === 'function') importScripts('packs.js?v=13', 'gov.js?v=13');
 else if (typeof require === 'function') { globalThis.pack = require('./packs.js').pack; globalThis.Gov = require('./gov.js'); }
 const Engine = (() => {
   let ex, isLive, step, box, base = '', canLive = false;
@@ -7,7 +7,7 @@ const Engine = (() => {
 
   async function boot(live) {
     if (ex && isLive === live) return;
-    const r = await get(live ? 'dongne-live.wasm?v=12' : 'dongne.wasm?v=12');
+    const r = await get(live ? 'dongne-live.wasm?v=13' : 'dongne.wasm?v=13');
     ex = (await WebAssembly.instantiate(r, {})).instance.exports;
     isLive = live;
     if (live) call('index', await get('index.json'));
@@ -38,11 +38,11 @@ const Engine = (() => {
     }));
   }
   // 위성으로 잰 나무 조각. 없거나 못 받으면 나무만 어림해 심으면 되므로 멈추지 않는다.
-  let grove;
-  async function wood(cells) {
-    grove ||= get('tree/index.json').then(json, () => ({}));
-    const g = await grove, out = [];
-    await pool(cells.map(c => c.join('_')).filter(k => g.cells?.includes(k)), async k => { try { out.push(await get(`tree/${k}.bin?d=${g.date}`)); } catch {} });
+  // 국가기본도의 길과 시설 조각(base)도 똑같이 받는다.
+  const lists = {};
+  async function near(dir, cells) {
+    const g = await (lists[dir] ||= get(dir + '/index.json').then(json, () => ({}))), out = [];
+    await pool(cells.map(c => c.join('_')).filter(k => g.cells?.includes(k)), async k => { try { out.push(await get(`${dir}/${k}.bin?d=${g.date}`)); } catch {} });
     return out;
   }
   const inside = b => b[0] >= box[0] && b[1] >= box[1] && b[2] <= box[2] && b[3] <= box[3];
@@ -80,7 +80,7 @@ const Engine = (() => {
     }
     const cells = json(call('gov_cells', o));
     if (typeof Gov !== 'undefined') for (const t of await Gov.near(cells, get)) call('gov_tile', t);
-    for (const t of await wood(cells)) call('gov_tile', t);
+    for (const d of ['tree', 'base']) for (const t of await near(d, cells)) call('gov_tile', t);
     say('건물 세우고 간판 다는 중', .5);
     const info = json(call('build', o));
     const buf = [0, 1, 2, 3, 4, 5].map(k => call('buffer', undefined, k).buffer);

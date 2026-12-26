@@ -162,6 +162,7 @@ if (only) await survey();
 for (const s of sets) if (!baseOf(s.zip) && (only || !ours.includes(s))) { if (!only) console.log(`\n아직 쓰지 않는 자료라 건너뛰어요: ${s.name}`); try { await describe(s); } catch (e) { console.log(`  ${s.name}: 머리글을 읽지 못했어요 (${e.message})`); } }
 for (const f of failed) console.log(`\n열지 못한 파일: ${f}`);
 if (only) process.exit(failed.length ? 1 : 0);
+if (readIndex().sets.kr) stop('gov/ 에는 국가기본도와 합친 건물이 있어요. 이 도구로 바꾸면 겹치니 먼저 알려 주세요.');
 if (!ours.length) stop('GIS건물통합정보 전체데이터(AL_D010_…)가 없어요.');
 // 100만 채가 넘는 시·도는 zip 하나에 (2), (3)이 붙은 여러 벌로 들어 있다. 모두 써야 한다.
 // 같은 벌이 두 번 있을 때만(같은 파일을 두 번 받은 때처럼) 하나를 고르고, 기준일이 다르면 새 기준일의 벌들만 쓴다.
