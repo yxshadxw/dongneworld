@@ -47,16 +47,20 @@ export async function* bytes(file, e) {
 /** 줄마다 부른다. 글자표(UTF-8, 한글 완성형)는 첫 덩어리를 보고 안다. */
 export async function lines(file, e, each) {
   let rest = Buffer.alloc(0), dec = null, n = 0;
-  const pick = b => { if (dec) return; try { new TextDecoder('utf-8', { fatal: true }).decode(b); dec = new TextDecoder(); } catch { dec = new TextDecoder('euc-kr'); } };
+  const pick = b => { if (dec) return; try { new TextDecoder('utf-8', { fatal: true }).decode(b); const d = new TextDecoder(); dec = b => b.length < 4096 ? b.toString('utf8') : d.decode(b); } catch { const d = new TextDecoder('euc-kr'); dec = b => d.decode(b); } };
   for await (const c of bytes(file, e)) {
     const b = rest.length ? Buffer.concat([rest, c]) : c, end = b.lastIndexOf(10);
     if (end < 0) { rest = b; continue; }
-    const head = b.subarray(0, end); rest = Buffer.from(b.subarray(end + 1)); pick(head);
-    for (const l of dec.decode(head).split('\n')) if (l) each(l.endsWith('\r') ? l.slice(0, -1) : l, n++);
+    pick(b.subarray(0, end));
+    // 줄마다 따로 푼다. 한꺼번에 풀면 줄에서 떼어 둔 이름 하나가 1MB 덩어리 전체를 메모리에 붙들고 있게 된다.
+    for (let p = 0; p <= end;) { let q = b.indexOf(10, p); if (q < 0) q = end; const r = q > p && b[q - 1] === 13 ? q - 1 : q; if (r > p) each(dec(b.subarray(p, r)), n++); p = q + 1; }
+    rest = Buffer.from(b.subarray(end + 1));
   }
-  if (rest.length) { pick(rest); const l = dec.decode(rest).replace(/\r$/, ''); if (l) each(l, n++); }
+  if (rest.length) { pick(rest); const l = dec(rest).replace(/\r$/, ''); if (l) each(l, n++); }
   return n;
 }
+/** 줄에서 잘라 낸 글자를 오래 둘 때, 줄 전체를 붙들지 않게 따로 떼어 낸다. */
+export const own = t => t.length < 13 ? t : Buffer.from(t).toString();
 /** 쉼표로 나뉜 표. 따옴표 안의 쉼표와 줄바꿈도 읽는다. */
 export async function csv(file, e, each) {
   let hold = '';

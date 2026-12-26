@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { csv, entries, korea, num, place, stop, swap, weigh } from './read.mjs';
+import { csv, entries, korea, num, own, place, stop, swap, weigh } from './read.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, process.env.DONGNE_SPOT || 'spot'), gov = path.join(root, 'gov');
 const CELL = .05, UNIT = 5e-6; // 한 눈금은 약 0.5m
@@ -92,8 +92,8 @@ async function main() {
           if (t !== 'P') { const s = `${id},${x},${y}`; if (seen.has(s)) { same++; return; } seen.add(s); }
           let m = mine.get(id); if (!m) mine.set(id, m = new Map());
           // 가게는 건물 자리마다, 나무는 수종마다 한 줄로 모은다.
-          const g = t === 'T' ? `T\t${key}` : `${t}\t${x}\t${y}\t${key}`, l = m.get(g);
-          const it = t === 'T' ? [x, y, item] : item; if (l) l.push(it); else m.set(g, [it]);
+          const g = own(t === 'T' ? `T\t${key}` : `${t}\t${x}\t${y}\t${key}`), l = m.get(g);
+          const it = t === 'T' ? [x, y, item] : own(item); if (l) l.push(it); else m.set(g, [it]);
         });
         if (r > 0) good++; else if (r < 0) lost++;
       });

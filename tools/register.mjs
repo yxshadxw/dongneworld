@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { csv, entries, lines, num, stop, swap, weigh } from './read.mjs';
+import { csv, entries, lines, num, own, stop, swap, weigh } from './read.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, process.env.DONGNE_REG || 'reg'), gov = path.join(root, 'gov');
 
@@ -73,16 +73,16 @@ async function main() {
     const top = c[23] === '0' && +c[11] ? roofOf(c[37], c[38]) : '';
     if (c[23] === '0' && +c[11]) {
       // 한 지번에 지붕이 다른 주건물이 여럿이면 어느 것인지 알 수 없어 뺀다.
-      const t = townOf(c[5]); let m = roofs.get(t); if (!m) roofs.set(t, m = new Map());
+      const t = own(townOf(c[5])); let m = roofs.get(t); if (!m) roofs.set(t, m = new Map());
       const l = (c[10] === '1' ? 1e10 : 0) + +c[11] * 1e5 + +c[12], was = m.get(l); m.set(l, was === undefined || was === top ? top : '');
     }
     const apt = c[34].startsWith('02'), school = c[34].startsWith('10') && /학교|유치원/.test(c[7] + c[22] + c[36]), floors = +c[43] || 0;
     if (c[23] !== '0' || !(apt && floors >= 5 || school)) return;
     const k = key(c[8], c[9], c[10], c[11], c[12]) + (school ? 'S' : 'A'); let e = lots.get(k);
-    if (!e) lots.set(k, e = { place: c[5], name: '', site: 0, road: '', lot: `${c[10] === '1' ? '산 ' : ''}${+c[11]}${+c[12] ? '-' + +c[12] : ''}`, d: [] });
-    if (c[7].length > e.name.length) e.name = c[7]; if (!e.road && c[6]) e.road = c[6];
+    if (!e) lots.set(k, e = { place: own(c[5]), name: '', site: 0, road: '', lot: `${c[10] === '1' ? '산 ' : ''}${+c[11]}${+c[12] ? '-' + +c[12] : ''}`, d: [] });
+    if (c[7].length > e.name.length) e.name = own(c[7]); if (!e.road && c[6]) e.road = own(c[6]);
     e.site = Math.max(e.site, +c[25] || 0);
-    if (e.d.length < 400) e.d.push([clean(c[22]).replace(/\//g, '·').slice(0, 20), round(c[26], 1), String(floors), round(c[42], 100)].join('/'));
+    if (e.d.length < 400) e.d.push(own([clean(c[22]).replace(/\//g, '·').slice(0, 20), round(c[26], 1), String(floors), round(c[42], 100)].join('/')));
   });
   if (all < 1000 && !process.env.DONGNE_SMALL) stop(`표제부가 ${num(all)}줄뿐이에요.`);
   // 칸 순서가 바뀌었으면 건폐율이 맞지 않는다. 그럴 때는 대지면적을 쓰지 않고 멈춘다.
@@ -91,7 +91,7 @@ async function main() {
     if (!isTotal(c)) return; total++;
     const site = +c[24], foot = +c[25], rate = +c[26];
     if (site > 0 && foot > 0 && rate > 0) { seen++; good += Math.abs(foot / site * 100 / rate - 1) < .05; }
-    for (const s of ['A', 'S']) { const e = lots.get(key(c[10], c[11], c[12], c[13], c[14]) + s); if (e) { e.site = Math.max(e.site, site || 0); if (c[9].length > e.name.length) e.name = c[9]; } }
+    for (const s of ['A', 'S']) { const e = lots.get(key(c[10], c[11], c[12], c[13], c[14]) + s); if (e) { e.site = Math.max(e.site, site || 0); if (c[9].length > e.name.length) e.name = own(c[9]); } }
   });
   if (seen && good < seen * .7) stop(`총괄표제부의 칸 순서가 예상과 달라요 (맞는 줄 ${num(good)}/${num(seen)}).`);
 
