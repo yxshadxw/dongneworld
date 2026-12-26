@@ -30,7 +30,7 @@ export function entries(file) {
       if (h.length < 30) throw new Error('덜 받아졌어요');
       const start = off + 30 + h.readUInt16LE(26) + h.readUInt16LE(28);
       if (start + packed > size) throw new Error('덜 받아졌어요');
-      if (packed) list.push({ name, start, packed, method: dir.readUInt16LE(p + 10) });
+      if (packed) list.push({ name, start, packed, method: dir.readUInt16LE(p + 10), crc: dir.readUInt32LE(p + 16) });
       p += 46 + a + b + c;
     }
     return list;
