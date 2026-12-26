@@ -40,7 +40,7 @@ fieldset span{display:grid;place-items:center;min-height:44px;border-radius:9px;
 fieldset input:checked+span{background:var(--ink);color:var(--bg)}
 fieldset input:focus-visible+span{outline:3px solid var(--lane)}
 .tick{display:flex;gap:10px;align-items:center;min-height:44px}.tick input{width:22px;height:22px;accent-color:var(--sign);margin:0;flex:none}
-#from{position:absolute;right:calc(var(--right) + 8px);font-size:13px;background:color-mix(in srgb,var(--bg) 80%,transparent);border-radius:6px;padding:1px 7px;color:var(--dim);transform:translateY(calc(-100% - 8px));top:0}#from a{color:inherit}
+#from{position:absolute;right:calc(var(--right) + 8px);font-size:13px;background:color-mix(in srgb,var(--bg) 80%,transparent);border-radius:6px;padding:1px 7px;color:var(--dim);transform:translateY(calc(-100% - 8px));top:0}#from a{color:inherit}#from{max-width:min(420px,calc(100vw - 32px))}#from summary{cursor:pointer;text-align:right;list-style:none}#from summary::-webkit-details-marker{display:none}#from summary::after{content:" 자료 출처 ▴"}#from[open] summary::after{content:" 닫기 ▾"}#from ul{margin:6px 0;padding:0 0 0 16px;max-height:40vh;overflow:auto}
 /* 만드는 중: 아스팔트에 차선이 그려진다 */
 #wait{position:absolute;inset:0;background:var(--road);color:#fff;display:grid;place-content:center;gap:22px;text-align:center;padding:24px}
 #lane{width:min(78vw,420px);height:12px;background:repeating-linear-gradient(90deg,#ffffff24 0 34px,transparent 34px 54px);position:relative;overflow:hidden}
@@ -87,7 +87,9 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
   </div>
   <div class="zoom"><button id="in" aria-label="가까이">+</button><button id="out" aria-label="멀리">−</button></div>
   <section class="sheet" id="order">
-    <span id="from">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, Overture Maps</span>
+    <details id="from"><summary>© OpenStreetMap, Overture Maps 외</summary><ul>
+      <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a>, Overture Maps, ESA WorldCover</li>
+    </ul></details>
     <div><h2 id="spot">지도를 누르세요</h2><p id="hint">원하는 곳을 찍으면 네모 안이 마인크래프트 월드가 돼요.</p></div>
     <fieldset id="sizes" aria-label="크기"></fieldset>
     <label class="tick"><input type="checkbox" id="hanok"> 낮은 집은 한옥으로 짓기</label>
@@ -128,6 +130,6 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
   <p id="gs" role="status"></p>
   <div class="row" id="gmore" hidden><button id="gout">작은 파일로 내보내기</button><button id="gdel">지우기</button></div>
 </section>
-<script src="packs.js?v=21"></script><script src="atlas.js?v=24"></script><script src="map.js?v=21"></script><script src="viewer.js?v=24"></script><script src="gov.js?v=21"></script><script src="app.js?v=24"></script>
+<script src="packs.js?v=21"></script><script src="atlas.js?v=25"></script><script src="map.js?v=21"></script><script src="viewer.js?v=25"></script><script src="gov.js?v=21"></script><script src="app.js?v=25"></script>
 </body>
 </html>
