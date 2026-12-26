@@ -98,7 +98,7 @@ let spoke = false, inline = false;
 const setup = () => ({ t: 'init', base: new URL('.', document.baseURI).href, step: map.d.step, bbox: map.d.bbox, live });
 // 일꾼을 따로 띄울 수 없는 화면에서는 같은 엔진을 이 화면에서 바로 돌린다.
 async function here(m) {
-  for (const [have, src] of [[() => typeof Gov, 'gov.js?v=18'], [() => typeof Engine, 'worker.js?v=18']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
+  for (const [have, src] of [[() => typeof Gov, 'gov.js?v=19'], [() => typeof Engine, 'worker.js?v=19']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
   Engine.init(setup());
   if (m.t === 'zip') return { z: Engine.zip(m.name, m.kind) };
   if (m.t === 'gov') return { r: await Engine.gov(m, said) };
@@ -106,7 +106,7 @@ async function here(m) {
 }
 const said = (s, p) => { const g = !$('gov').hidden; $(g ? 'gs' : 'ws').textContent = s; $(g ? 'gbar' : 'lane').firstElementChild.style.width = Math.round(p * 100) + '%'; };
 function talk() {
-  worker = new Worker('worker.js?v=18');
+  worker = new Worker('worker.js?v=19');
   worker.onmessage = ({ data: m }) => {
     spoke = true;
     if (m.t === 'say') said(m.s, m.p);
@@ -258,7 +258,7 @@ const openGov = () => { $('gov').hidden = $('cover').hidden = false; $('gs').tex
 $('togov').onclick = openGov; $('gx').onclick = close;
 // 자료를 미리 시험해 볼 때만 쓰는 칸. 보통은 사이트에 담긴 자료를 알아서 쓴다.
 if (location.hash === '#file') $('togov').hidden = false;
-(async () => { try { const s = (await (await fetch('gov/index.json')).json()).sets; if (Object.keys(s).length) $('from').append(', 국토교통부'); } catch {} try { if ((await fetch('tree/index.json', { method: 'HEAD' })).ok) $('from').append(', Meta·WRI'); } catch {} try { if ((await fetch('base/index.json', { method: 'HEAD' })).ok) $('from').append(', 국토지리정보원'); } catch {} try { if ((await fetch('sky/index.json', { method: 'HEAD' })).ok) $('from').append(', Contains modified Copernicus Sentinel data 2026'); } catch {} })();
+(async () => { try { const s = (await (await fetch('gov/index.json')).json()).sets; if (Object.keys(s).length) $('from').append(', 국토교통부'); } catch {} try { if ((await fetch('tree/index.json', { method: 'HEAD' })).ok) $('from').append(', Meta·WRI'); } catch {} try { if ((await fetch('base/index.json', { method: 'HEAD' })).ok) $('from').append(', 국토지리정보원'); } catch {} try { if ((await fetch('sky/index.json', { method: 'HEAD' })).ok) $('from').append(', Contains modified Copernicus Sentinel data 2026'); } catch {} try { if ((await fetch('spot/index.json', { method: 'HEAD' })).ok) $('from').append(', 소상공인시장진흥공단, 산림청, 행정안전부'); } catch {} })();
 async function govDo(m, done) {
   if (busy) return; busy = true; $('gbar').hidden = false; $('gbar').firstElementChild.style.width = '1%'; $('gs').textContent = '파일을 여는 중'; $('gf').disabled = $('gout').disabled = $('gdel').disabled = true;
   try { await done((await ask({ t: 'gov', ...m })).r); } catch (e) { $('gs').textContent = /[가-힣]/.test(e?.message || '') ? e.message : '파일을 읽지 못했어요. 덜 받아진 파일이 아닌지 봐 주세요.'; }
