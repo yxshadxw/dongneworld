@@ -53,12 +53,12 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
 #down .go{background:var(--sign);font-weight:700}
 #stick{position:absolute;left:calc(var(--left) + 22px);bottom:calc(var(--bot) + 84px);width:124px;height:124px;border-radius:50%;background:#14181f66;border:2px solid #ffffff55;touch-action:none}
 #stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#fff}
-#tip{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--top) + 86px);background:#14181fd9;color:#fff;border-radius:10px;padding:8px 14px;font-size:14px;width:max-content;max-width:calc(100% - 32px);text-align:center;pointer-events:none}
-#est{position:absolute;left:calc(var(--left) + 12px);top:calc(var(--top) + 66px);max-width:min(340px,calc(100% - 24px));background:#14181fd9;color:#fff;border-radius:10px;font-size:14px;line-height:1.45;z-index:1}
+#see{--hat:calc(var(--top) + 58px)}#tip{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--hat) + 28px);background:#14181fd9;color:#fff;border-radius:10px;padding:8px 14px;font-size:14px;width:max-content;max-width:calc(100% - 32px);text-align:center;pointer-events:none}
+#est{position:absolute;left:calc(var(--left) + 12px);top:calc(var(--hat) + 8px);max-width:min(340px,calc(100% - 24px));background:#14181fd9;color:#fff;border-radius:10px;font-size:14px;line-height:1.45;z-index:1}
 #est summary{min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;color:var(--lane)}#est summary::-webkit-details-marker{display:none}#est summary::after{content:"";width:7px;height:7px;border:solid;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}#est[open] summary::after{transform:translateY(2px) rotate(225deg)}
 #est[open]{background:#14181f}
 #est div{padding:0 14px 12px;max-height:42vh;overflow:auto}#est p{margin:0 0 8px}#est ul{margin:0;padding:0 0 0 18px}
-.est #tip{top:calc(var(--top) + 126px)}
+.est #tip{top:calc(var(--hat) + 68px)}
 #card{position:absolute;left:calc(var(--left) + 12px);right:calc(var(--right) + 12px);bottom:calc(var(--bot) + 74px);max-height:46vh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px;box-shadow:0 4px 24px #0006;padding:14px 16px 16px;display:grid;gap:10px;z-index:2;-webkit-user-select:text;user-select:text}
 #card h2{font-size:23px;overflow-wrap:anywhere}#card .row{align-items:flex-start}#card .row button{flex:none}
 #card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:15px}#card dt{color:var(--dim);white-space:nowrap}#card dd{margin:0;overflow-wrap:anywhere}
@@ -74,7 +74,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
 #take label.t{display:grid;gap:6px;font-weight:500}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #note{color:light-dark(#a3260f,#ff9d85)!important}
-@media(min-width:760px){.sheet{left:12px;right:auto;bottom:12px;width:430px;border-radius:20px;padding:18px}#take,#gov{left:50%;transform:translateX(-50%);bottom:auto;top:12vh}#card{left:auto;right:12px;top:calc(var(--top) + 70px);bottom:auto;width:350px;max-height:calc(100% - 170px)}#from{right:8px}}
+@media(min-width:760px){.sheet{left:12px;right:auto;bottom:12px;width:430px;border-radius:20px;padding:18px}#take,#gov{left:50%;transform:translateX(-50%);bottom:auto;top:12vh}#card{left:auto;right:12px;top:calc(var(--hat,70px) + 12px);bottom:auto;width:350px;max-height:calc(100% - 170px)}#from{right:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -100,7 +100,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--lane)}
 <section id="see" hidden>
   <canvas id="gl" class="full" aria-label="만들어진 동네 3D 화면"></canvas>
   <div class="hud" id="up"><button id="back" aria-label="지도로 돌아가기">지도</button><div id="where"><b></b><span></span></div></div>
-  <details id="est" hidden><summary></summary><div><p>지도에도 국토교통부 자료에도 건물 모양이 없는 곳이에요. 이름과 터는 진짜고, 건물 자리와 모양은 추정이라 실제와 달라요. 높이도 건축물대장이라고 적힌 곳이 아니면 추정이에요.</p><ul></ul></div></details>
+  <details id="est" hidden><summary></summary><div><p>지도에도 국토교통부 자료에도 건물 모양이 없는 곳이에요. 이름과 터는 진짜고, 건물 자리와 모양은 추정이라 실제와 달라요. 위성으로 잡았다고 적힌 곳은 위성 사진의 옥상과 그림자에 자리를 맞춘 거예요. 높이도 건축물대장이라고 적힌 곳이 아니면 추정이에요.</p><ul></ul></div></details>
   <div id="tip" hidden></div>
   <div id="stick" hidden aria-hidden="true"><i></i></div>
   <section id="card" hidden aria-live="polite"><div class="row"><div><span id="kindof"></span><h2 id="ct"></h2></div><button id="cx">닫기</button></div><dl></dl><p id="cs"></p><ul></ul><button id="cw">여기서 걷기</button></section>

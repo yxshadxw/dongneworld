@@ -143,7 +143,7 @@ function show(r) {
   const guess = made.invented > 0 && made.filled || [];
   $('est').hidden = !guess.length; $('see').classList.toggle('est', guess.length > 0); $('est').open = false;
   $('est').children[0].textContent = `네모 안 ${made.invented}채는 지도에 없어 추정`;
-  $('est').children[1].lastElementChild.replaceChildren(...guess.map(f => Object.assign(document.createElement('li'), { textContent: `${f.name} 모두 ${f.count}채${f.real ? ' (층수와 높이는 건축물대장)' : ''}` })));
+  $('est').children[1].lastElementChild.replaceChildren(...guess.map(f => Object.assign(document.createElement('li'), { textContent: `${f.name} ${f.here || f.count}채` + [f.here && f.here < f.count && `전체 ${f.count}채`, f.sat && '위성으로 잡은 자리', f.real && '층수와 높이는 건축물대장'].filter(Boolean).map((s, i) => (i ? ', ' : ' (') + s).join('') + (f.sat || f.real || f.here && f.here < f.count ? ')' : '') })));
   $('name').value = st.name || '우리 동네';
   if (!viewer) {
     const gl = $('gl').getContext('webgl', { antialias: true, powerPreference: 'high-performance' });
@@ -162,6 +162,8 @@ function show(r) {
   viewer.load(r); mode(false); setNight(viewer.night > .5);
   dirty = 2; loop();
 }
+// 제목이 두 줄이 되면 아래 안내도 그만큼 내려간다.
+new ResizeObserver(() => { const b = $('up').offsetTop + $('up').offsetHeight; if (b > 0) $('see').style.setProperty('--hat', b + 'px'); }).observe($('up'));
 let who, items = [], spot;
 let tipT, heard = false; function tip(s) { $('tip').textContent = s; $('tip').hidden = false; clearTimeout(tipT); tipT = setTimeout(() => $('tip').hidden = true, 5000); }
 const keys = new Set(); let stick = [0, 0], last = 0, running = false;
