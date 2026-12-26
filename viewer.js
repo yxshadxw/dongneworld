@@ -141,7 +141,7 @@ class Viewer {
   }
   home() {
     const i = this.info;
-    this.cam = { mode: 'fly', at: [i.w / 2, i.spawn[1] + 10, i.d / 2], yaw: 2.4, pitch: 0.62, dist: i.w * (this.tall ? 1.5 : 1.05) };
+    this.cam = { mode: 'fly', at: [i.w / 2, i.spawn[1] + 10, i.d / 2], yaw: 2.4, pitch: 0.62, dist: i.w * (this.tall ? 2 : 1.05) };
   }
   texts(list) {
     const g = this.gl; this.nt = 0;

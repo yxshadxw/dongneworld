@@ -98,7 +98,7 @@ let spoke = false, inline = false;
 const setup = () => ({ t: 'init', base: new URL('.', document.baseURI).href, step: map.d.step, bbox: map.d.bbox, live });
 // 일꾼을 따로 띄울 수 없는 화면에서는 같은 엔진을 이 화면에서 바로 돌린다.
 async function here(m) {
-  for (const [have, src] of [[() => typeof Where, 'where.js?v=21'], [() => typeof Gov, 'gov.js?v=21'], [() => typeof Engine, 'worker.js?v=25']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
+  for (const [have, src] of [[() => typeof Where, 'where.js?v=21'], [() => typeof Gov, 'gov.js?v=21'], [() => typeof Engine, 'worker.js?v=26']]) if (have() === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('엔진을 불러오지 못했어요.')); document.head.append(s); });
   Engine.init(setup());
   if (m.t === 'zip') return { z: Engine.zip(m.name, m.kind) };
   if (m.t === 'gov') return { r: await Engine.gov(m, said) };
@@ -106,7 +106,7 @@ async function here(m) {
 }
 const said = (s, p) => { const g = !$('gov').hidden; $(g ? 'gs' : 'ws').textContent = s; $(g ? 'gbar' : 'lane').firstElementChild.style.width = Math.round(p * 100) + '%'; };
 function talk() {
-  worker = new Worker('worker.js?v=25');
+  worker = new Worker('worker.js?v=26');
   worker.onmessage = ({ data: m }) => {
     spoke = true;
     if (m.t === 'say') said(m.s, m.p);
@@ -179,7 +179,7 @@ function loop(now) {
 function slide(dx, dy) { const c = viewer.cam, s = c.dist * .0016, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), a = dx * s, b = dy * s * 1.4; c.at[0] = Math.min(made.w, Math.max(0, c.at[0] + cs * a - sn * b)); c.at[2] = Math.min(made.d, Math.max(0, c.at[2] + sn * a + cs * b)); }
 gestures($('gl'), {
   drag(x, y, pan) { if (!viewer) return; const c = viewer.cam; if (c.mode === 'walk') { c.yaw += x * .005; c.pitch = Math.max(-1.4, Math.min(1.4, c.pitch + y * -.005)); } else if (pan) slide(x, y); else { c.yaw += x * .006; c.pitch = Math.max(.06, Math.min(1.5, c.pitch + y * .005)); } dirty = 2; },
-  pinch(f, x, y, dx, dy) { if (!viewer || viewer.cam.mode === 'walk') return; slide(dx, dy); viewer.cam.dist = Math.max(25, Math.min(made.w * 2.2, viewer.cam.dist / f)); dirty = 2; },
+  pinch(f, x, y, dx, dy) { if (!viewer || viewer.cam.mode === 'walk') return; slide(dx, dy); viewer.cam.dist = Math.max(25, Math.min(made.w * 3.5, viewer.cam.dist / f)); dirty = 2; },
   tap(x, y) { if (!viewer) return; const c = $('gl'), p = viewer.pick(x / c.clientWidth * 2 - 1, 1 - y / c.clientHeight * 2); if (p) tell(p); else $('card').hidden = true; },
 });
 // 누른 자리에 무엇이 있는지 보여 준다.
@@ -202,7 +202,7 @@ function mode(walk) {
   tip(walk ? (matchMedia('(pointer:coarse)').matches ? '왼쪽 동그라미로 걷고, 화면을 밀어 둘러보세요. 건물을 톡 치면 정보가 나와요.' : 'W A S D로 걷고, 끌어서 둘러보세요. Shift는 달리기, 누르면 정보가 나와요.') : '밀어서 돌려 보고, 건물이나 길을 톡 치면 정보가 나와요.');
   dirty = 2;
 }
-$('walk').onclick = () => mode(viewer.cam.mode !== 'walk');
+$('walk').onclick = () => { $('card').hidden = true; mode(viewer.cam.mode !== 'walk'); };
 function setNight(n) { viewer.night = n ? 1 : 0; $('night').textContent = n ? '낮' : '밤'; dirty = 2; }
 $('night').onclick = () => setNight(viewer.night < .5);
 $('back').onclick = () => { $('see').hidden = true; $('pick').hidden = false; redraw(); };
@@ -229,7 +229,7 @@ function how() {
 if (matchMedia('(pointer:coarse)').matches) $('k-bedrock').checked = true;
 $('kinds').onchange = how;
 function close() { if (!$('gov').hidden && busy) return; $('take').hidden = $('gov').hidden = $('cover').hidden = true; }
-$('get').onclick = () => { $('take').hidden = $('cover').hidden = false; $('note').textContent = ''; how(); };
+$('get').onclick = () => { $('card').hidden = $('tip').hidden = true; $('take').hidden = $('cover').hidden = false; $('note').textContent = ''; how(); };
 $('shut').onclick = close; $('cover').onclick = close;
 $('save').onclick = async () => {
   if (busy) return; busy = true; const k = kind(), b = $('save'), n = $('name').value.trim() || '우리 동네'; b.disabled = true; b.textContent = '묶는 중'; $('note').textContent = '';
