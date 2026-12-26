@@ -114,7 +114,7 @@ async function main() {
       if (g[0] === 'T') { let a = 0, b = 0; v.sort((p, q) => (p[1] >> 6) - (q[1] >> 6) || p[0] - q[0]); return `${g}\t${v.map(([x, y, d]) => { const t = `${x - a},${y - b},${d}`; a = x; b = y; return t; }).join(' ')}`; }
       return g[0] === 'P' ? `${g}\t${[...new Set(v)].join(';')}` : g;
     }).sort();
-    const b = zlib.deflateSync(['DNSPOT1', date, ...l].join('\n'), { level: 9 }); fs.writeFileSync(path.join(tmp, id + '.bin'), b); size += b.length;
+    const b = zlib.deflateSync(['DNSPOT1', date, id, ...l].join('\n'), { level: 9 }); fs.writeFileSync(path.join(tmp, id + '.bin'), b); size += b.length;
     for (const t of l) per[t[0]] = (per[t[0]] || 0) + Buffer.byteLength(t);
   }
   fs.writeFileSync(path.join(tmp, 'index.json'), JSON.stringify({ date, sums, cells: [...cells.keys()].sort() }));
